@@ -59,37 +59,37 @@ export async function placeOrderAction(
   if (items.length === 0) return { error: "empty_cart" };
 
   const productIds = items.map((item) => item.productId);
-  // Out of stock counts as not orderable, exactly as it counts as not visible
-  // in the shop: a line that sold out between adding it and checking out is
-  // dropped here rather than ordered.
   const [{ data: products }, reserved] = await Promise.all([
-    supabase.from("products").select("id, stock").in("id", productIds).gt("stock", 0),
+    supabase.from("products").select("id, stock").in("id", productIds),
     readReservedStock(supabase),
   ]);
 
-  if (!products || products.length === 0) return { error: "products_not_found" };
-  const validProductIds = new Set(products.map((p) => p.id));
+  // Заказывается только то, что есть: доступно = остаток минус занятое
+  // неотправленными заказами. Закончившийся товар (доступно 0) в заказ не
+  // идёт, но и из корзины не пропадает — лежит там бесцветным, пока не
+  // появится снова. Из 5 отмеченных, где 2 закончились, оформляются 3.
+  const availableById = new Map(
+    (products ?? []).map((p) => [p.id, availableStock(p.id, p.stock as number, reserved)])
+  );
+  const orderableIds = new Set(
+    [...availableById].filter(([, available]) => available > 0).map(([id]) => id)
+  );
+  if (orderableIds.size === 0) return { error: "all_sold_out" };
 
-  // Больше доступного не заказать: доступно = остаток минус то, что занято
-  // неотправленными заказами (на складе 25, кто-то заказал 20 — здесь не
-  // больше 5). Если в корзине больше, корзина уменьшается до доступного, и
+  // В корзине больше, чем доступно: корзина уменьшается до доступного, и
   // покупатель видит это до того, как заказ уйдёт, — молча урезать заказ
   // было бы хуже.
-  const stockById = new Map(products.map((p) => [p.id, p.stock as number]));
   let changed = false;
-  for (const row of cartRows ?? []) {
-    const stock = stockById.get(row.product_id);
-    if (stock === undefined) continue;
-    const available = availableStock(row.product_id, stock, reserved);
-    if (row.quantity <= available) continue;
+  for (const row of cartRows) {
+    const available = availableById.get(row.product_id) ?? 0;
+    if (available <= 0 || row.quantity <= available) continue;
     changed = true;
-    if (available > 0) await supabase.from("cart_items").update({ quantity: available }).eq("id", row.id);
-    else await supabase.from("cart_items").delete().eq("id", row.id);
+    await supabase.from("cart_items").update({ quantity: available }).eq("id", row.id);
   }
   if (changed) return { error: "stock_changed" };
 
   const rows = items
-    .filter((item) => validProductIds.has(item.productId))
+    .filter((item) => orderableIds.has(item.productId))
     .map((item, index) => ({
       customer_id: user.id,
       product_id: item.productId,

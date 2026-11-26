@@ -23,6 +23,7 @@ const ORDER_ERROR_CODES = new Set(["empty_cart", "not_authenticated", "products_
 function orderErrorText(code: string, dict: Dictionary["cart"]): string {
   if (code === "stock_changed") return dict.stockChanged;
   if (code === "nothing_selected") return dict.nothingSelected;
+  if (code === "all_sold_out") return dict.allSoldOut;
   return ORDER_ERROR_CODES.has(code) ? dict.orderError : code;
 }
 
@@ -67,22 +68,26 @@ export default function CartView({
     if (await confirm({ message: dict.confirmClear, irreversible: false })) clear();
   }
 
+  // Закончившийся товар остаётся в корзине — бесцветным, как в каталоге, и
+  // без галочки: оформить его нельзя, но покупатель видит, что он у него
+  // лежит, и закажет, когда товар снова появится. product.stock — уже
+  // доступное: остаток минус занятое чужими неотправленными заказами.
   const rows = items
     .map((item) => ({
       item,
       product: products.find((p) => p.id === item.productId),
     }))
-    .filter(
-      (row): row is { item: (typeof items)[number]; product: CartProductSummary } =>
-        Boolean(row.product) && row.product!.stock > 0
+    .filter((row): row is { item: (typeof items)[number]; product: CartProductSummary } =>
+      Boolean(row.product)
     );
+  const orderableRows = rows.filter(({ product }) => product.stock > 0);
 
   // Какие товары оформить сейчас. Хранится, что СНЯТО, а не что отмечено:
-  // новый товар в корзине сразу отмечен, и по умолчанию оформляется всё.
-  // Неотмеченное остаётся в корзине до следующего раза.
+  // новый товар в корзине сразу отмечен, и по умолчанию оформляется всё, что
+  // есть в наличии. Неотмеченное остаётся в корзине до следующего раза.
   const [deselected, setDeselected] = useState<Set<string>>(new Set());
-  const selectedRows = rows.filter(({ item }) => !deselected.has(item.productId));
-  const allSelected = rows.length > 0 && selectedRows.length === rows.length;
+  const selectedRows = orderableRows.filter(({ item }) => !deselected.has(item.productId));
+  const allSelected = orderableRows.length > 0 && selectedRows.length === orderableRows.length;
 
   function toggleSelected(productId: string) {
     setDeselected((prev) => {
@@ -94,19 +99,19 @@ export default function CartView({
   }
 
   function toggleAll() {
-    setDeselected(allSelected ? new Set(rows.map(({ item }) => item.productId)) : new Set());
+    setDeselected(allSelected ? new Set(orderableRows.map(({ item }) => item.productId)) : new Set());
   }
 
   const totalPrice = selectedRows.reduce((sum, { item, product }) => sum + product.price * item.quantity, 0);
 
-  // A product can sell out or get deleted after it was added to the cart —
-  // drop it from the stored cart too, not just this render, so the header
-  // badge and a fresh page load agree with what's actually orderable.
+  // Удалённый из магазина товар показать нечем — он убирается из корзины.
+  // Закончившийся — нет: он остаётся и ждёт, пока появится снова. Пустой
+  // список товаров значит, что каталог не прочитался, а не что всё удалено, —
+  // тогда корзину не трогаем.
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || products.length === 0) return;
     for (const item of items) {
-      const product = products.find((p) => p.id === item.productId);
-      if (!product || product.stock <= 0) removeItem(item.productId);
+      if (!products.some((p) => p.id === item.productId)) removeItem(item.productId);
     }
   }, [loaded, items, products, removeItem]);
 
@@ -121,8 +126,9 @@ export default function CartView({
       const result = await placeOrderAction(ids);
       if (result.error) {
         setOrderError(orderErrorText(result.error, dict));
-        // Количество в корзине уменьшено до доступного — показываем новое.
-        if (result.error === "stock_changed") {
+        // Количество в корзине уменьшено до доступного или товар закончился —
+        // показываем, что есть сейчас.
+        if (result.error === "stock_changed" || result.error === "all_sold_out") {
           reload();
           router.refresh();
         }
@@ -205,19 +211,24 @@ export default function CartView({
           </div>
           <ul className="flex flex-col gap-4">
             {rows.map(({ item, product }) => {
-              const isSelected = !deselected.has(item.productId);
+              const soldOut = product.stock <= 0;
+              const isSelected = !soldOut && !deselected.has(item.productId);
               return (
               <li
                 key={item.productId}
                 className={`flex items-center gap-4 rounded-xl border bg-white p-4 transition-colors dark:bg-zinc-900 ${
-                  isSelected
-                    ? "border-zinc-200 dark:border-zinc-800"
-                    : "border-dashed border-zinc-300 opacity-60 dark:border-zinc-700"
+                  soldOut
+                    ? "select-none border-zinc-200 opacity-60 grayscale dark:border-zinc-800"
+                    : isSelected
+                      ? "border-zinc-200 dark:border-zinc-800"
+                      : "border-dashed border-zinc-300 opacity-60 dark:border-zinc-700"
                 }`}
               >
                 <input
                   type="checkbox"
                   checked={isSelected}
+                  disabled={soldOut}
+                  title={soldOut ? dict.soldOutHint : undefined}
                   onChange={() => toggleSelected(item.productId)}
                   aria-label={`${dict.selectItemAria}: ${product.name[locale]}`}
                   className="h-5 w-5 shrink-0 rounded border-zinc-300 accent-orange-600"
@@ -255,7 +266,18 @@ export default function CartView({
                     </span>
                   )}
                   <span className="text-sm text-zinc-500">{formatGel(product.price, locale)}</span>
+                  {soldOut && (
+                    <span className="flex flex-col gap-0.5">
+                      <span className="w-fit -rotate-2 rounded-md border-2 border-red-600 px-2 py-0.5 text-xs font-extrabold uppercase tracking-wider text-red-600">
+                        {dict.soldOut}
+                      </span>
+                      <span className="text-xs text-zinc-500">{dict.soldOutHint}</span>
+                    </span>
+                  )}
                 </div>
+                {soldOut ? (
+                  <span className="w-28 text-center text-sm text-zinc-500">× {item.quantity}</span>
+                ) : (
                 <div className="flex flex-col items-center gap-1">
                   <QuantityField
                     value={item.quantity}
@@ -275,7 +297,13 @@ export default function CartView({
                     </span>
                   )}
                 </div>
-                <span className="w-28 text-right font-semibold text-zinc-900 dark:text-zinc-50">
+                )}
+                {/* Закончившийся товар в сумму не входит — сумма зачёркнута. */}
+                <span
+                  className={`w-28 text-right font-semibold ${
+                    soldOut ? "text-zinc-400 line-through" : "text-zinc-900 dark:text-zinc-50"
+                  }`}
+                >
                   {formatGel(product.price * item.quantity, locale)}
                 </span>
                 <button

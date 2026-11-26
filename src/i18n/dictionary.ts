@@ -803,6 +803,9 @@ export type Dictionary = {
     selectItemAria: string;
     nothingSelected: string;
     stockChanged: string;
+    soldOut: string;
+    soldOutHint: string;
+    allSoldOut: string;
     productCodeLabel: string;
     quantityLabel: string;
     historyTitle: string;

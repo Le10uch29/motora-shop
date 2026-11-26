@@ -795,6 +795,9 @@ const az: Dictionary = {
     selectedCount: "Sifariş üçün seçilib:",
     selectItemAria: "Bu məhsulu sifariş et",
     nothingSelected: "İndi sifariş etmək istədiyiniz məhsulları qeyd edin.",
+    soldOut: "Stokda yoxdur",
+    soldOutHint: "Məhsul bitib — onu sifariş etmək olmaz. Yenidən anbara gələnə qədər səbətdə qalacaq.",
+    allSoldOut: "Qeyd edilmiş məhsullar hazırda stokda yoxdur.",
     stockChanged:
       "Məhsulun bir hissəsini artıq başqa alıcılar sifariş edib. Səbətdəki say mövcud qədər azaldıldı — yoxlayın və sifarişi yenidən rəsmiləşdirin.",
     productCodeLabel: "Məhsul kodu",
