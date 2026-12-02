@@ -19,6 +19,10 @@ export type Dictionary = {
     contactsPhone: string;
     contactsEmail: string;
     contactsOrganizationId: string;
+    certificatesTitle: string;
+    certificateElringTitle: string;
+    certificateElringText: string;
+    certificateOpen: string;
   };
   auth: {
     navLabel: string;
@@ -169,6 +173,9 @@ export type Dictionary = {
     orderForCustomerSoldOut: string;
     orderForCustomerCatalogEmpty: string;
     orderForCustomerOpenCart: string;
+    orderForCustomerPrice: string;
+    orderForCustomerPriceReset: string;
+    orderForCustomerCatalogPrice: string;
     orderAddItemsButton: string;
     orderAddItemsTitle: string;
     orderAddItemsSubmit: string;

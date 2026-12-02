@@ -21,6 +21,11 @@ const az: Dictionary = {
     contactsPhone: "Telefon",
     contactsEmail: "E-poçt",
     contactsOrganizationId: "Təşkilatın nömrəsi",
+    certificatesTitle: "Sertifikatlar",
+    certificateElringTitle: "Gürcüstanda Elring-in rəsmi distribyutoru",
+    certificateElringText:
+      "ElringKlinger AG (Almaniya) təsdiq edir ki, Araz Motors 2026 LLC Gürcüstanda Elring-in səlahiyyətli distribyutorudur.",
+    certificateOpen: "Sertifikatı aç",
   },
   auth: {
     navLabel: "Daxil ol",
@@ -170,6 +175,9 @@ const az: Dictionary = {
     orderForCustomerSoldOut: "Stokda yoxdur",
     orderForCustomerCatalogEmpty: "Heç nə tapılmadı.",
     orderForCustomerOpenCart: "Sifariş səbətini aç",
+    orderForCustomerPrice: "Ədəd qiyməti",
+    orderForCustomerPriceReset: "Kataloq qiymətini qaytar",
+    orderForCustomerCatalogPrice: "Kataloq:",
     orderAddItemsButton: "Məhsul əlavə et",
     orderAddItemsTitle: "Sifarişə əlavə et",
     orderAddItemsSubmit: "Sifarişə əlavə et",

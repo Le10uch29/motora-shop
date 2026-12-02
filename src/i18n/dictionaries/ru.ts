@@ -30,6 +30,11 @@ const ru: Dictionary = {
     contactsPhone: "Телефон",
     contactsEmail: "Электронная почта",
     contactsOrganizationId: "Номер организации",
+    certificatesTitle: "Сертификаты",
+    certificateElringTitle: "Официальный дистрибьютор Elring в Грузии",
+    certificateElringText:
+      "ElringKlinger AG (Германия) подтверждает, что Araz Motors 2026 LLC — авторизованный дистрибьютор Elring в Грузии.",
+    certificateOpen: "Открыть сертификат",
   },
   auth: {
     navLabel: "Войти",
@@ -179,6 +184,9 @@ const ru: Dictionary = {
     orderForCustomerSoldOut: "Нет в наличии",
     orderForCustomerCatalogEmpty: "Ничего не найдено.",
     orderForCustomerOpenCart: "Открыть корзину заказа",
+    orderForCustomerPrice: "Цена за шт.",
+    orderForCustomerPriceReset: "Вернуть цену каталога",
+    orderForCustomerCatalogPrice: "Каталог:",
     orderAddItemsButton: "Добавить товар",
     orderAddItemsTitle: "Добавить в заказ",
     orderAddItemsSubmit: "Добавить в заказ",

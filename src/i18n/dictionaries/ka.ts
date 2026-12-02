@@ -21,6 +21,11 @@ const ka: Dictionary = {
     contactsPhone: "ტელეფონი",
     contactsEmail: "ელფოსტა",
     contactsOrganizationId: "ორგანიზაციის ნომერი",
+    certificatesTitle: "სერტიფიკატები",
+    certificateElringTitle: "Elring-ის ოფიციალური დისტრიბუტორი საქართველოში",
+    certificateElringText:
+      "ElringKlinger AG (გერმანია) ადასტურებს, რომ Araz Motors 2026 LLC არის Elring-ის ავტორიზებული დისტრიბუტორი საქართველოში.",
+    certificateOpen: "სერტიფიკატის გახსნა",
   },
   auth: {
     navLabel: "შესვლა",
@@ -170,6 +175,9 @@ const ka: Dictionary = {
     orderForCustomerSoldOut: "მარაგში არ არის",
     orderForCustomerCatalogEmpty: "ვერაფერი მოიძებნა.",
     orderForCustomerOpenCart: "შეკვეთის კალათის გახსნა",
+    orderForCustomerPrice: "ერთეულის ფასი",
+    orderForCustomerPriceReset: "კატალოგის ფასის დაბრუნება",
+    orderForCustomerCatalogPrice: "კატალოგი:",
     orderAddItemsButton: "პროდუქტის დამატება",
     orderAddItemsTitle: "შეკვეთაში დამატება",
     orderAddItemsSubmit: "შეკვეთაში დამატება",

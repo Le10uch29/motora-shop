@@ -26,10 +26,18 @@ type CartLine = {
   name: string;
   productCode: string | null;
   image: string | null;
+  /** Цена каталога. */
   price: number;
+  /** Цена за штуку, поставленная сотрудником, или null — цена каталога. */
+  customPrice: number | null;
   stock: number;
   quantity: number;
 };
+
+/** Цена, по которой строка уйдёт в заказ. */
+function linePrice(line: CartLine): number {
+  return line.customPrice ?? line.price;
+}
 
 function errorText(code: string, dict: Dictionary["admin"]): string {
   if (code === "empty_cart") return dict.orderForCustomerEmptyCart;
@@ -153,6 +161,7 @@ export default function OrderForCustomerModal({
           productCode: card.productCode,
           image: card.image,
           price: card.price,
+          customPrice: null,
           stock: card.stock,
           quantity: Math.min(quantity, card.stock),
         },
@@ -165,7 +174,7 @@ export default function OrderForCustomerModal({
     gridRef.current?.scrollTo({ top: 0 });
   }
 
-  const cartTotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  const cartTotal = lines.reduce((sum, line) => sum + linePrice(line) * line.quantity, 0);
   const cartUnits = lines.reduce((sum, line) => sum + line.quantity, 0);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const loading = loadedKey !== currentKey;
@@ -173,7 +182,11 @@ export default function OrderForCustomerModal({
   function handlePlace() {
     setError(null);
     startTransition(async () => {
-      const payload = lines.map((line) => ({ productId: line.productId, quantity: line.quantity }));
+      const payload = lines.map((line) => ({
+        productId: line.productId,
+        quantity: line.quantity,
+        price: line.customPrice,
+      }));
       const result =
         appendToOrder !== undefined
           ? await addItemsToOrderAction(locale, appendToOrder, payload)
@@ -447,9 +460,23 @@ export default function OrderForCustomerModal({
                       </span>
                       <span className="flex flex-wrap gap-x-2 text-xs text-zinc-400">
                         {line.productCode && <span className="font-mono">{line.productCode}</span>}
-                        <span>{formatGel(line.price, locale)}</span>
+                        <span className={line.customPrice !== null ? "line-through" : undefined}>
+                          {dict.orderForCustomerCatalogPrice} {formatGel(line.price, locale)}
+                        </span>
                       </span>
                     </div>
+                    <PriceField
+                      dict={dict}
+                      catalogPrice={line.price}
+                      value={line.customPrice}
+                      onChange={(next) =>
+                        setLines((prev) =>
+                          prev.map((item) =>
+                            item.productId === line.productId ? { ...item, customPrice: next } : item
+                          )
+                        )
+                      }
+                    />
                     <QuantityField
                       value={line.quantity}
                       max={line.stock}
@@ -467,7 +494,7 @@ export default function OrderForCustomerModal({
                       }}
                     />
                     <span className="w-24 text-right text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-                      {formatGel(line.price * line.quantity, locale)}
+                      {formatGel(linePrice(line) * line.quantity, locale)}
                     </span>
                     <button
                       type="button"
@@ -518,6 +545,73 @@ export default function OrderForCustomerModal({
       )}
     </div>,
     document.body
+  );
+}
+
+/** Цена за штуку для этого заказа. Пока поле не тронуто, в нём цена каталога;
+ * своя цена подсвечена, и её можно сбросить обратно к цене каталога.
+ * Набираемый текст хранится отдельно: «12,» или пустое поле — ещё не цена. */
+function PriceField({
+  dict,
+  catalogPrice,
+  value,
+  onChange,
+}: {
+  dict: Dictionary["admin"];
+  catalogPrice: number;
+  value: number | null;
+  onChange: (next: number | null) => void;
+}) {
+  const shown = value ?? catalogPrice;
+  const [draft, setDraft] = useState<string | null>(null);
+
+  function commit(text: string) {
+    setDraft(null);
+    const parsed = Number(text.replace(",", ".").trim());
+    if (text.trim() === "" || !Number.isFinite(parsed) || parsed < 0) return;
+    const rounded = Math.round(parsed * 100) / 100;
+    onChange(rounded === catalogPrice ? null : rounded);
+  }
+
+  return (
+    <label className="flex flex-col gap-0.5 text-[11px] text-zinc-500">
+      {dict.orderForCustomerPrice}
+      <span className="flex items-center gap-1">
+        <input
+          type="text"
+          inputMode="decimal"
+          value={draft ?? String(shown)}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={(event) => commit(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commit(event.currentTarget.value);
+            }
+          }}
+          aria-label={dict.orderForCustomerPrice}
+          className={`w-20 rounded-lg border px-2 py-1 text-right text-sm outline-none focus:border-orange-500 dark:bg-zinc-950 ${
+            value !== null
+              ? "border-orange-400 bg-orange-50 font-semibold text-orange-700 dark:border-orange-700 dark:text-orange-400"
+              : "border-zinc-200 text-zinc-900 dark:border-zinc-700 dark:text-zinc-50"
+          }`}
+        />
+        {value !== null && (
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(null);
+              onChange(null);
+            }}
+            title={dict.orderForCustomerPriceReset}
+            aria-label={dict.orderForCustomerPriceReset}
+            className="text-sm text-zinc-400 transition-colors hover:text-orange-600"
+          >
+            ↺
+          </button>
+        )}
+      </span>
+    </label>
   );
 }
 

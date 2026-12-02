@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthUserById } from "@/lib/supabase/authUsers";
 import { requireAdmin, requireCustomerManager } from "@/lib/auth";
+import { applyPriceOverrides, priceOverridesOf } from "../orders/priceOverrides";
 import { logAction } from "@/lib/logs";
 import { generateTempPassword } from "@/lib/password";
 import { normalizePhone, normalizePhoneForAuth } from "@/lib/phone";
@@ -446,7 +447,12 @@ export async function changeCustomerPasswordAction(
 }
 
 /** Товары, которые админ собрал в корзину вместо покупателя. */
-export type OrderForCustomerItem = { productId: string; quantity: number };
+export type OrderForCustomerItem = {
+  productId: string;
+  quantity: number;
+  /** Цена за штуку, поставленная сотрудником; не передана — цена каталога. */
+  price?: number | null;
+};
 
 /**
  * Оформляет заказ от имени покупателя.
@@ -528,6 +534,15 @@ export async function placeOrderForCustomerAction(
   const orderNumber = inserted?.[0]?.order_number ?? null;
   const customerName = `${customer.first_name} ${customer.last_name}`.trim();
 
+  // Цена, которую сотрудник поставил вместо цены каталога, — в
+  // discounted_price (см. orders/priceOverrides.ts). Заказ уже создан, так
+  // что сбой здесь не отменяет его, а только оставляет цену каталога.
+  const prices =
+    orderNumber !== null
+      ? await applyPriceOverrides(admin, orderNumber, priceOverridesOf(items))
+      : { error: null, changed: [] };
+  if (prices.error) console.error("[order-for-customer] price override failed:", prices.error);
+
   await logAction(
     actor,
     "create",
@@ -537,6 +552,13 @@ export async function placeOrderForCustomerAction(
       details: {
         placedByEmail: actor.email,
         customerPhone: customer.phone ?? "",
+        ...(prices.changed.length > 0
+          ? {
+              priceChanges: prices.changed
+                .map((change) => `${change.productId}: ${change.before} → ${change.after}`)
+                .join("; "),
+            }
+          : {}),
       },
     }
   );

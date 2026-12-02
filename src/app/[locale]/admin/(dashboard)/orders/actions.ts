@@ -11,6 +11,7 @@ import {
 } from "./statusStyles";
 import type { Locale } from "@/i18n/locales";
 import type { OrderStatus } from "./data";
+import { applyPriceOverrides, priceOverridesOf } from "./priceOverrides";
 
 /** Страницы заказа адресуются его номером, а не заказчиком: один заказ —
  * одна страница и один инвойс. */
@@ -344,7 +345,8 @@ export async function updateOrderDiscountAction(
 export async function addItemsToOrderAction(
   locale: Locale,
   orderNumber: number,
-  items: { productId: string; quantity: number }[]
+  /** price — цена за штуку, поставленная сотрудником (необязательно). */
+  items: { productId: string; quantity: number; price?: number | null }[]
 ): Promise<{ error: string | null; orderNumber: number | null }> {
   const actor = await requireStaff(locale);
   if (items.length === 0) return { error: "empty_cart", orderNumber: null };
@@ -418,10 +420,25 @@ export async function addItemsToOrderAction(
     return { error: message.includes("insufficient_stock") ? "insufficient_stock" : message, orderNumber: null };
   }
 
+  // Цена, поставленная сотрудником, — в discounted_price (priceOverrides.ts).
+  const prices = await applyPriceOverrides(
+    admin,
+    orderNumber,
+    priceOverridesOf(items.filter((item) => wanted.has(item.productId)))
+  );
+  if (prices.error) console.error("[add-items] price override failed:", prices.error);
+
   await logAction(actor, "update", "order", `№${orderNumber} + ${wanted.size}`, {
     details: {
       addedLines: String(rows.length),
       increasedLines: String(updates.length),
+      ...(prices.changed.length > 0
+        ? {
+            priceChanges: prices.changed
+              .map((change) => `${change.productId}: ${change.before} → ${change.after}`)
+              .join("; "),
+          }
+        : {}),
     },
   });
   revalidateOrderPaths(locale, orderNumber);

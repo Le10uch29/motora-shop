@@ -4,6 +4,9 @@ import { getDictionary } from "@/i18n/getDictionary";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { SHOP_CONTACTS, emailHref, phoneHref } from "@/lib/contacts";
 
+/** Скан сертификата Elring (Araz Motors 2026 LLC — дистрибьютор в Грузии). */
+const ELRING_CERTIFICATE = "/certificates/elring-2026.jpeg";
+
 export default async function AboutPage({
   params,
 }: PageProps<"/[locale]/about">) {
@@ -63,6 +66,44 @@ export default async function AboutPage({
             </dd>
           </div>
         </dl>
+      </section>
+
+      {/* Сертификаты дистрибьютора. Картинка — скан из public/certificates;
+          по клику открывается целиком, чтобы можно было прочесть подписи и
+          срок действия. */}
+      <section aria-labelledby="certificates-title" className="flex flex-col gap-4 pt-4">
+        <h2 id="certificates-title" className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+          {dict.pages.certificatesTitle}
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <a
+            href={ELRING_CERTIFICATE}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${dict.pages.certificateOpen}: ${dict.pages.certificateElringTitle}`}
+            className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-md shadow-black/5 transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lg dark:border-zinc-800 dark:bg-zinc-900 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+          >
+            <div className="bg-zinc-100 p-4 dark:bg-zinc-800">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={ELRING_CERTIFICATE}
+                alt={dict.pages.certificateElringTitle}
+                width={1080}
+                height={1530}
+                loading="lazy"
+                decoding="async"
+                className="mx-auto aspect-[1080/1530] w-full max-w-xs rounded-md bg-white object-contain shadow-sm"
+              />
+            </div>
+            <div className="flex flex-1 flex-col gap-2 p-5">
+              <h3 className="font-bold text-zinc-900 group-hover:text-orange-600 dark:text-zinc-50">
+                {dict.pages.certificateElringTitle}
+              </h3>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">{dict.pages.certificateElringText}</p>
+              <span className="mt-auto pt-1 text-sm font-semibold text-orange-600">{dict.pages.certificateOpen} →</span>
+            </div>
+          </a>
+        </div>
       </section>
     </main>
   );
