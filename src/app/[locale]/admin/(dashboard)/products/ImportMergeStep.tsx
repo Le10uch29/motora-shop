@@ -37,7 +37,9 @@ type Props = {
 export default function ImportMergeStep(props: Props) {
   const { locale, dict, pending, runId, brandId, warehouseId, rows } = props;
   const confirm = useConfirm();
-  const [stockMode, setStockMode] = useState<StockMode>("replace");
+  // Пришла новая партия — по умолчанию её количество прибавляется к остатку
+  // (25 шт + 300 шт = 325 шт); «заменить» выбирается вручную.
+  const [stockMode, setStockMode] = useState<StockMode>("add");
   const [selecting, setSelecting] = useState(false);
   const [done, setDone] = useState<{ updated: number; stock: number; skipped: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +100,7 @@ export default function ImportMergeStep(props: Props) {
       {withStock > 0 && (
         <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-zinc-800 dark:text-zinc-200">
           <legend className="mb-1 text-xs font-medium text-zinc-500">{dict.importMergeStockLabel}</legend>
-          {(["replace", "add", "skip"] as const).map((mode) => (
+          {(["add", "replace", "skip"] as const).map((mode) => (
             <label key={mode} className="flex items-center gap-1.5">
               <input
                 type="radio"
@@ -384,8 +386,8 @@ function MergeSelectModal({
                         onChange={(e) => update(item.code, (c) => ({ ...c, stockMode: e.target.value as StockMode }))}
                         className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
                       >
-                        <option value="replace">{dict.importMergeStockReplace}</option>
                         <option value="add">{dict.importMergeStockAdd}</option>
+                        <option value="replace">{dict.importMergeStockReplace}</option>
                         <option value="skip">{dict.importMergeStockSkip}</option>
                       </select>
                       <span className="tabular-nums text-zinc-500">
