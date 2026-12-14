@@ -265,22 +265,38 @@ const SELECT_COLUMNS_BRAND_FILTER = SELECT_COLUMNS.replace("brands(slug)", "bran
  * across the wire just to filter them out client-side. */
 export const getProductsByBrandSlug = cache(async (brandSlug: string): Promise<Product[]> => {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("products")
-    .select(SELECT_COLUMNS_BRAND_FILTER)
-    .eq("brands.slug", brandSlug)
-    .order("created_at", { ascending: false });
-  return inStockFirst(await withAvailableStock(((data ?? []) as unknown as ProductRow[]).map(mapRow)));
+  // Постранично: PostgREST отдаёт не больше 1000 строк за ответ, и у крупного
+  // бренда товары сверх тысячи молча пропадали бы со страницы. Второй ключ
+  // сортировки (id) нужен, чтобы страницы не перекрывались при равных датах.
+  const rows = await readAllPages<ProductRow>((from, to) =>
+    supabase
+      .from("products")
+      .select(SELECT_COLUMNS_BRAND_FILTER)
+      .eq("brands.slug", brandSlug)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to) as unknown as PromiseLike<{ data: ProductRow[] | null }>
+  );
+  return inStockFirst(await withAvailableStock(rows.map(mapRow)));
 });
 
-/** Product count per brand slug, computed from a single skinny query (just
- * the brand join, none of the other ~15 columns) instead of fetching every
- * product's full row for the /brands listing page. */
+type BrandSlugRow = { brands: { slug: string } | { slug: string }[] | null };
+
+/** Product count per brand slug, computed from a skinny query (just the brand
+ * join, none of the other ~15 columns) instead of fetching every product's
+ * full row for the /brands listing page. Paged: one response stops at 1000
+ * rows, which froze the counts at a total of exactly 1000 across brands. */
 export const getProductCountsByBrandSlug = cache(async (): Promise<Record<string, number>> => {
   const supabase = await createClient();
-  const { data } = await supabase.from("products").select("brands(slug)");
+  const rows = await readAllPages<BrandSlugRow>((from, to) =>
+    supabase
+      .from("products")
+      .select("brands(slug)")
+      .order("id")
+      .range(from, to) as unknown as PromiseLike<{ data: BrandSlugRow[] | null }>
+  );
   const counts: Record<string, number> = {};
-  for (const row of (data ?? []) as { brands: { slug: string } | { slug: string }[] | null }[]) {
+  for (const row of rows) {
     const brand = Array.isArray(row.brands) ? row.brands[0] : row.brands;
     if (brand?.slug) counts[brand.slug] = (counts[brand.slug] ?? 0) + 1;
   }
