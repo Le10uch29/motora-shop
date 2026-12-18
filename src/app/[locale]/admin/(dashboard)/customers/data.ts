@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listAllAuthUsers } from "@/lib/supabase/authUsers";
+import { readAllPages } from "@/lib/supabase/paginate";
 import { readReturnedQuantities, withoutReturned } from "@/lib/orderReturns";
 import { isPhoneAliasEmail } from "@/lib/phoneLogin";
 import { ADMIN_PAGE_SIZE } from "@/components/admin/Pagination";
@@ -97,22 +98,32 @@ export async function getCustomerPurchaseOrders(
   const admin = createAdminClient();
   const COLUMNS =
     "id, order_number, product_name, quantity, status, created_at, price_at_order, discounted_price, products(product_code)";
+  type PurchaseRow = {
+    id: string;
+    order_number: number;
+    product_name: Record<string, string> | null;
+    quantity: number;
+    status: OrderStatus;
+    created_at: string;
+    price_at_order: number;
+    discounted_price: number | null;
+    products: { product_code: string | null } | { product_code: string | null }[] | null;
+  };
+  // Столбца line_number может ещё не быть, если схема не обновлена — тогда
+  // история важнее порядка строк внутри заказа.
+  const { error: noLineNumber } = await admin.from("orders").select("line_number").limit(1);
   // Заказы — свежие сверху, позиции внутри заказа — в порядке корзины.
-  const ordered = await admin
-    .from("orders")
-    .select(`${COLUMNS}, line_number`)
-    .eq("customer_id", customerId)
-    .order("created_at", { ascending: false })
-    .order("line_number", { ascending: true, nullsFirst: false });
-  // Столбца может ещё не быть, если схема не обновлена — тогда история важнее
-  // порядка строк внутри заказа.
-  const { data } = ordered.error
-    ? await admin
-        .from("orders")
-        .select(COLUMNS)
-        .eq("customer_id", customerId)
-        .order("created_at", { ascending: false })
-    : ordered;
+  // Постранично: за один ответ PostgREST отдаёт не больше 1000 строк, и у
+  // постоянного покупателя самые первые заказы молча пропадали бы.
+  const data = await readAllPages<PurchaseRow>((from, to) => {
+    let query = admin
+      .from("orders")
+      .select(noLineNumber ? COLUMNS : `${COLUMNS}, line_number`)
+      .eq("customer_id", customerId)
+      .order("created_at", { ascending: false });
+    if (!noLineNumber) query = query.order("line_number", { ascending: true, nullsFirst: false });
+    return query.order("id").range(from, to) as unknown as PromiseLike<{ data: PurchaseRow[] | null }>;
+  });
 
   const byOrder = new Map<number, PurchaseOrder>();
 
@@ -120,7 +131,7 @@ export async function getCustomerPurchaseOrders(
   // возврата, а позиция, возвращённая целиком, не показывается.
   const returned = await readReturnedQuantities(admin, { customerId });
 
-  for (const row of withoutReturned(data ?? [], returned)) {
+  for (const row of withoutReturned(data, returned)) {
     const product = Array.isArray(row.products) ? row.products[0] : row.products;
     // Цена со скидкой перекрывает обычную — так же, как в самом разделе заказов.
     const unitPrice = Number(row.discounted_price ?? row.price_at_order);

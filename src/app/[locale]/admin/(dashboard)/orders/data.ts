@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthUserById, listAllAuthUsers } from "@/lib/supabase/authUsers";
+import { readAllPages } from "@/lib/supabase/paginate";
 import type { Locale } from "@/i18n/locales";
 
 export const ORDERS_PAGE_SIZE = 20;
@@ -128,18 +129,25 @@ export async function getOrdersList(
   options: { query?: string; page?: number } = {}
 ): Promise<{ rows: OrderSummaryRow[]; total: number }> {
   const admin = createAdminClient();
-  const [{ data }, returns] = await Promise.all([
-    admin
-      .from("orders")
-      .select(
-        "id, customer_id, order_number, quantity, price_at_order, discounted_price, status, created_at, updated_at, warehouse_id"
-      )
-      .order("created_at", { ascending: false }),
+  type ListRow = Omit<OrderBaseRow, "product_name">;
+  // Постранично: PostgREST отдаёт не больше 1000 строк за ответ, а строка
+  // здесь — одна позиция заказа. Одним запросом список видел только последнюю
+  // тысячу позиций (примерно месяц заказов), а всё, что старше, пропадало.
+  // Второй ключ сортировки (id) не даёт страницам перекрываться.
+  const [baseRows, returns] = await Promise.all([
+    readAllPages<ListRow>((from, to) =>
+      admin
+        .from("orders")
+        .select(
+          "id, customer_id, order_number, quantity, price_at_order, discounted_price, status, created_at, updated_at, warehouse_id"
+        )
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to) as unknown as PromiseLike<{ data: ListRow[] | null }>
+    ),
     // Только строки, по которым что-то вернули, — их немного.
     readReturnInfo(admin, null),
   ]);
-
-  const baseRows = (data ?? []) as (Omit<OrderBaseRow, "product_name"> & { created_at: string })[];
 
   type Group = {
     orderNumber: number;
