@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/dateFormat";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useConfirm } from "@/context/ConfirmContext";
@@ -145,7 +146,7 @@ export default function OrderHistory({
                       <StatusBadge status={order.status} label={statusLabel(order.status)} />
                     </span>
                     <span className="text-xs text-zinc-500">
-                      {new Date(order.createdAt).toLocaleString(locale)} · {dict.historyItems}:{" "}
+                      {formatDateTime(order.createdAt, locale)} · {dict.historyItems}:{" "}
                       {order.lines.length}
                     </span>
                   </button>

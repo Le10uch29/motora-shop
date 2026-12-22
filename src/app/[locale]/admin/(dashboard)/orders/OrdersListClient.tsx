@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/dateFormat";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { OrderSummaryRow } from "./data";
@@ -67,7 +68,7 @@ export default function OrdersListClient({
                     </Link>
                   </td>
                   <td className="px-4 py-3 text-xs text-zinc-400">
-                    {new Date(row.createdAt).toLocaleString(locale)}
+                    {formatDateTime(row.createdAt, locale)}
                   </td>
                   <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-50">{row.name}</td>
                   <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">{row.phone || "—"}</td>

@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/dateFormat";
 import { notFound } from "next/navigation";
 import { isLocale } from "@/i18n/locales";
 import { getDictionary } from "@/i18n/getDictionary";
@@ -45,7 +46,7 @@ export default async function InvoicePage({
         <div className="text-right">
           <p>{dict.admin.invoiceDateLabel}</p>
           <p className="font-medium text-zinc-900 dark:text-zinc-50 print:text-black">
-            {new Date(createdAt).toLocaleDateString(locale)}
+            {formatDate(createdAt, locale)}
           </p>
         </div>
       </div>

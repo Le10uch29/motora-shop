@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/dateFormat";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { getCustomerCartAction, getCustomerOrderHistoryAction, type CustomerCartLine } from "./actions";
@@ -198,7 +199,7 @@ function CartLines({
                   {dict.orderNumberLabel} №{line.orderNumber}
                 </span>
               )}
-              {line.orderedAt && <span>{new Date(line.orderedAt).toLocaleDateString(locale)}</span>}
+              {line.orderedAt && <span>{formatDate(line.orderedAt, locale)}</span>}
               {!line.orderedAt && line.stock <= 0 && <span className="text-red-500">0</span>}
             </span>
           </div>

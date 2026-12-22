@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/dateFormat";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isLocale } from "@/i18n/locales";
@@ -91,14 +92,14 @@ export default async function ProductDetailPage({
         <div className="flex flex-col gap-0.5">
           <dt className="text-xs uppercase tracking-wide text-zinc-500">{dict.admin.productAddedByLabel}</dt>
           <dd className="text-sm font-medium text-zinc-900 dark:text-zinc-50">
-            {createdEntry ? `${createdEntry.staff_name} · ${new Date(createdEntry.created_at).toLocaleString(locale)}` : "—"}
+            {createdEntry ? `${createdEntry.staff_name} · ${formatDateTime(createdEntry.created_at, locale)}` : "—"}
           </dd>
         </div>
         <div className="flex flex-col gap-0.5">
           <dt className="text-xs uppercase tracking-wide text-zinc-500">{dict.admin.productLastEditedByLabel}</dt>
           <dd className="text-sm font-medium text-zinc-900 dark:text-zinc-50">
             {lastUpdatedEntry
-              ? `${lastUpdatedEntry.staff_name} · ${new Date(lastUpdatedEntry.created_at).toLocaleString(locale)}`
+              ? `${lastUpdatedEntry.staff_name} · ${formatDateTime(lastUpdatedEntry.created_at, locale)}`
               : "—"}
           </dd>
         </div>
@@ -114,7 +115,7 @@ export default async function ProductDetailPage({
                   {entry.staff_name} · {actionLabel(dict.admin, entry.action)}
                 </span>
                 <span className="shrink-0 text-xs text-zinc-400">
-                  {new Date(entry.created_at).toLocaleString(locale)}
+                  {formatDateTime(entry.created_at, locale)}
                 </span>
               </li>
             ))}

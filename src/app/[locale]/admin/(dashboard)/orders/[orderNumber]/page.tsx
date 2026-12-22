@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/dateFormat";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isLocale } from "@/i18n/locales";
@@ -120,7 +121,7 @@ export default async function OrderPage({
           {dict.admin.orderNumberLabel} №{orderNumber}
         </h1>
         <p className="mt-1 text-sm text-zinc-500">
-          {new Date(createdAt).toLocaleString(locale)} · {ordererName}
+          {formatDateTime(createdAt, locale)} · {ordererName}
         </p>
         <p className="text-sm text-zinc-500">
           {orderer.phone || "—"} · {orderer.email || "—"}
@@ -269,7 +270,7 @@ export default async function OrderPage({
                       {formatGel(effectivePrice * (line.quantity - line.returnedQuantity), locale)}
                     </td>
                     <td className="px-4 py-3 text-xs text-zinc-400">
-                      {new Date(line.createdAt).toLocaleString(locale)}
+                      {formatDateTime(line.createdAt, locale)}
                     </td>
                     <td className="px-4 py-3">
                       <OrderLineRowActions
@@ -316,7 +317,7 @@ export default async function OrderPage({
                   {entry.productName} — {entry.quantity} {dict.admin.returnUnitsShort}
                 </span>
                 <span className="text-xs text-zinc-500">
-                  {new Date(entry.createdAt).toLocaleString(locale)}
+                  {formatDateTime(entry.createdAt, locale)}
                   {entry.staffName ? ` · ${entry.staffName}` : ""}
                   {entry.reason ? ` · ${entry.reason}` : ""}
                 </span>

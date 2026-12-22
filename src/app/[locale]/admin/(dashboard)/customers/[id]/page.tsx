@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/dateFormat";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isLocale } from "@/i18n/locales";
@@ -115,7 +116,7 @@ export default async function CustomerDetailPage({
                   <DetailsToggle dict={dict.admin} details={entry.details as LogDetails | null} />
                 </div>
                 <span className="shrink-0 text-xs text-zinc-400">
-                  {new Date(entry.created_at).toLocaleString(locale)}
+                  {formatDateTime(entry.created_at, locale)}
                 </span>
               </li>
             ))}

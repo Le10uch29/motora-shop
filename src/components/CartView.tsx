@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/dateFormat";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
@@ -394,7 +395,7 @@ export default function CartView({
                           {entry.orderNumber}
                         </span>
                       )}
-                      <span>{new Date(entry.orderedAt).toLocaleDateString(locale)}</span>
+                      <span>{formatDate(entry.orderedAt, locale)}</span>
                     </span>
                   </div>
                   <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-500">

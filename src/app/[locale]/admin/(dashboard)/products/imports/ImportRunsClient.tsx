@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/dateFormat";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { createPortal } from "react-dom";
@@ -40,7 +41,7 @@ export default function ImportRunsClient({
   async function handleRollback(run: ImportRunRow) {
     const ok = await confirm({
       message: dict.importRollbackConfirm,
-      details: [run.brandName, run.fileName, new Date(run.createdAt).toLocaleString(locale)]
+      details: [run.brandName, run.fileName, formatDateTime(run.createdAt, locale)]
         .filter(Boolean)
         .join(" · "),
       confirmLabel: dict.importActionRollback,
@@ -144,7 +145,7 @@ export default function ImportRunsClient({
               return (
                 <tr key={run.id} className={rolledBack ? "opacity-60" : undefined}>
                   <td className="whitespace-nowrap px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                    {new Date(run.createdAt).toLocaleString(locale)}
+                    {formatDateTime(run.createdAt, locale)}
                   </td>
                   <td className="px-4 py-3 text-zinc-900 dark:text-zinc-50">{run.staffName}</td>
                   <td className="max-w-[14rem] truncate px-4 py-3 text-zinc-600 dark:text-zinc-400" title={run.fileName ?? undefined}>
@@ -172,7 +173,7 @@ export default function ImportRunsClient({
                     {rolledBack ? (
                       <span className="text-zinc-500">
                         {dict.importStatusRolledBack}
-                        {run.rolledBackAt && <span className="block">{new Date(run.rolledBackAt).toLocaleString(locale)}</span>}
+                        {run.rolledBackAt && <span className="block">{formatDateTime(run.rolledBackAt, locale)}</span>}
                         {run.rolledBackBy && <span className="block">{run.rolledBackBy}</span>}
                       </span>
                     ) : (

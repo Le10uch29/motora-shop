@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/dateFormat";
 import { notFound } from "next/navigation";
 import { isLocale } from "@/i18n/locales";
 import { getDictionary } from "@/i18n/getDictionary";
@@ -66,7 +67,7 @@ export default async function LogsPage({
                     </div>
                   </td>
                   <td className="px-4 py-3 text-xs text-zinc-400">
-                    {new Date(entry.created_at).toLocaleString(locale)}
+                    {formatDateTime(entry.created_at, locale)}
                   </td>
                 </tr>
               ))}

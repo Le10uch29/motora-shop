@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { formatGel } from "@/lib/currency";
+import { formatDate, formatTime } from "@/lib/dateFormat";
 import { orderStatusClass, orderStatusLabel } from "../../orders/statusStyles";
 import type { PurchaseOrder } from "../data";
 import type { Dictionary } from "@/i18n/dictionary";
@@ -42,9 +43,8 @@ export default function CustomerPurchases({
   const visible = orders.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
 
   const dateOf = (iso: string) =>
-    new Date(iso).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
-  const timeOf = (iso: string) =>
-    new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+    formatDate(iso, locale, { day: "2-digit", month: "2-digit", year: "numeric" });
+  const timeOf = (iso: string) => formatTime(iso, locale);
 
   return (
     <div className="flex flex-col gap-3">
