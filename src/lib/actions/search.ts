@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { pageInStockFirst } from "@/lib/products";
 import { withAvailableStock } from "@/lib/stockReservation";
-import type { Locale } from "@/i18n/locales";
+import { locales, type Locale } from "@/i18n/locales";
 
 export type SearchSuggestion = {
   id: string;
@@ -25,7 +25,7 @@ function sanitizeForFilter(value: string): string {
 }
 
 /** Live search-as-you-type suggestions — same match fields as the full
- * catalog search (name in the current locale, product code, origin code,
+ * catalog search (name in every locale, product code, origin code,
  * make, model), just capped and lean for a dropdown instead of the whole
  * catalog. Optionally scoped to one brand for BrandSearch. */
 export async function searchProductSuggestionsAction(
@@ -52,7 +52,16 @@ export async function searchProductSuggestionsAction(
   // Сессия пользователя: каталог закрыт, гость получит пустой список (RLS).
   const supabase = await createClient();
   const safe = sanitizeForFilter(trimmed);
-  const orFilter = `name->>${locale}.ilike.%${safe}%,product_code.ilike.%${safe}%,origin_code.ilike.%${safe}%,make.ilike.%${safe}%,model.ilike.%${safe}%`;
+  // Название — на всех языках сразу, не только на языке сайта: на грузинской
+  // версии запрос часто пишут по-русски, и товар должен находиться без
+  // переключения языка. Показывается название всё равно на языке сайта.
+  const orFilter = [
+    ...locales.map((l) => `name->>${l}.ilike.%${safe}%`),
+    `product_code.ilike.%${safe}%`,
+    `origin_code.ilike.%${safe}%`,
+    `make.ilike.%${safe}%`,
+    `model.ilike.%${safe}%`,
+  ].join(",");
 
   // Устойчивый порядок: без него страницы листания пересекаются и одни и те же
   // товары попадают на разные страницы, а другие не попадают никуда.

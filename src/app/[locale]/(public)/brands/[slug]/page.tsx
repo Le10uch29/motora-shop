@@ -41,7 +41,7 @@ export default async function BrandDetailPage({
   );
 
   const brandProducts = await getProductsByBrandSlug(brand.slug);
-  const items = filterProducts(brandProducts, { query, make, model, yearFrom, yearTo }, locale);
+  const items = filterProducts(brandProducts, { query, make, model, yearFrom, yearTo });
 
   const brandMakes = localizedMakes(computeCarMakes(brandProducts), locale);
   const brandModelsByMake = computeModelsByMake(brandProducts);

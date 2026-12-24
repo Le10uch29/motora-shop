@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import type { Locale } from "@/i18n/locales";
+import { locales, type Locale } from "@/i18n/locales";
 import type { LocalizedText, ProductSpec } from "@/lib/products";
 import { fitmentsOf, type Fitment } from "@/lib/fitments";
 import { LOW_STOCK_THRESHOLD } from "@/lib/adminConfig";
@@ -87,13 +87,14 @@ export async function getZeroStockProductsCount(): Promise<number> {
  * Brand names live in another table, so the brands matching the word are
  * resolved to ids first and added as one more alternative — the same trick the
  * catalog search uses for localized make labels. */
-function adminSearchClause(word: string, locale: Locale, brandIds: string[]): string | null {
+function adminSearchClause(word: string, brandIds: string[]): string | null {
   // PostgREST's filter-string syntax breaks on these in a raw value.
   const safe = word.replace(/[,()]/g, "").trim();
   if (!safe) return null;
 
   const parts = [
-    `name->>${locale}.ilike.%${safe}%`,
+    // Название — на всех языках, как и на витрине, а не только на языке админки.
+    ...locales.map((l) => `name->>${l}.ilike.%${safe}%`),
     `product_code.ilike.%${safe}%`,
     `origin_code.ilike.%${safe}%`,
     `make.ilike.%${safe}%`,
@@ -201,7 +202,7 @@ export async function getAdminProducts(
 
   for (const word of words) {
     const brandIds = brands.filter((b) => b.name.toLowerCase().includes(word)).map((b) => b.id);
-    const clause = adminSearchClause(word, locale, brandIds);
+    const clause = adminSearchClause(word, brandIds);
     if (clause) query = query.or(clause);
   }
 

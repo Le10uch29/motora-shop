@@ -1,5 +1,5 @@
 import { cache } from "react";
-import type { Locale } from "@/i18n/locales";
+import { locales, type Locale } from "@/i18n/locales";
 import type { BrandSlug } from "@/lib/brands";
 import { createClient } from "@/lib/supabase/server";
 import { readAllPages } from "@/lib/supabase/paginate";
@@ -382,14 +382,17 @@ export function computeModelsByMake(products: { fitments: Fitment[] }[]): Record
  * "toyota camry" finds a Toyota Camry part the way the in-JS substring match
  * used to — searching for the make and the model at once still works even
  * though they live in different columns. */
-function searchClauseForWord(word: string, locale: Locale): string | null {
+export function searchClauseForWord(word: string): string | null {
   // PostgREST's filter-string syntax breaks on these in a raw value.
   const safe = word.replace(/[,()]/g, "").trim();
   if (!safe) return null;
 
+  // Название и описание ищутся на всех языках сразу, а не только на языке
+  // сайта: покупатель на грузинской версии часто пишет запрос по-русски, и
+  // раньше такой товар не находился, пока не переключишь язык.
   const parts = [
-    `name->>${locale}.ilike.%${safe}%`,
-    `description->>${locale}.ilike.%${safe}%`,
+    ...locales.map((l) => `name->>${l}.ilike.%${safe}%`),
+    ...locales.map((l) => `description->>${l}.ilike.%${safe}%`),
     `product_code.ilike.%${safe}%`,
     `origin_code.ilike.%${safe}%`,
     `make.ilike.%${safe}%`,
@@ -398,9 +401,11 @@ function searchClauseForWord(word: string, locale: Locale): string | null {
 
   // "Мерседес" has to find make "mercedes-benz": the localized label only
   // exists in the app, so it's resolved to make ids before querying. `make`
-  // lists every make of the part, so each id is looked for inside it.
+  // lists every make of the part, so each id is looked for inside it. Labels
+  // in every language count, for the same reason as the name above.
+  const needle = safe.toLowerCase();
   const matchingMakeIds = Object.keys(makeLabels).filter((id) =>
-    t(makeLabels[id], locale).toLowerCase().includes(safe)
+    locales.some((l) => t(makeLabels[id], l).toLowerCase().includes(needle))
   );
   for (const id of matchingMakeIds) parts.push(`make.ilike.%${id}%`);
 
@@ -462,7 +467,7 @@ export async function getCatalogPage(
     if (filters.yearTo !== undefined) query = query.lte("year_from", filters.yearTo);
 
     for (const word of filters.query?.trim().toLowerCase().split(/\s+/) ?? []) {
-      const clause = searchClauseForWord(word, locale);
+      const clause = searchClauseForWord(word);
       if (clause) query = query.or(clause);
     }
 
@@ -501,11 +506,7 @@ export type ProductFilters = {
   query?: string;
 };
 
-export function filterProducts(
-  products: Product[],
-  filters: ProductFilters,
-  locale: Locale
-): Product[] {
+export function filterProducts(products: Product[], filters: ProductFilters): Product[] {
   const query = filters.query?.trim().toLowerCase();
   return products.filter((p) => {
     if ((filters.make || filters.model) && !productFits(p.fitments, filters.make, filters.model)) {
@@ -515,9 +516,12 @@ export function filterProducts(
     if (filters.yearFrom !== undefined && p.yearTo < filters.yearFrom) return false;
     if (filters.yearTo !== undefined && p.yearFrom > filters.yearTo) return false;
     if (query) {
-      const vehicles = p.fitments.map((f) => `${f.make} ${makeLabel(f.make, locale)} ${f.model}`).join(" ");
-      const haystack = `${t(p.name, locale)} ${t(p.description, locale)} ${p.productCode ?? ""} ${p.originCode ?? ""} ${vehicles}`
-        .toLowerCase();
+      // Все языки сразу — так же, как поиск по каталогу (searchClauseForWord).
+      const vehicles = p.fitments
+        .map((f) => `${f.make} ${locales.map((l) => makeLabel(f.make, l)).join(" ")} ${f.model}`)
+        .join(" ");
+      const texts = locales.map((l) => `${p.name?.[l] ?? ""} ${p.description?.[l] ?? ""}`).join(" ");
+      const haystack = `${texts} ${p.productCode ?? ""} ${p.originCode ?? ""} ${vehicles}`.toLowerCase();
       if (!haystack.includes(query)) return false;
     }
     return true;

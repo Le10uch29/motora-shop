@@ -7,7 +7,7 @@ import { readAllPages } from "@/lib/supabase/paginate";
 import { logAction } from "@/lib/logs";
 import { CATEGORIES_CACHE_TAG } from "@/lib/categories";
 import { slugify, uniqueSlug } from "@/lib/slug";
-import { isLocale, type Locale } from "@/i18n/locales";
+import { isLocale, locales, type Locale } from "@/i18n/locales";
 import type { LocalizedText } from "@/lib/products";
 
 export type CategoryActionState = { error: string | null };
@@ -445,8 +445,15 @@ export async function searchProductsForCategoryAction(
   const { data } = await admin
     .from("products")
     .select("id, product_code, origin_code, name, make, model")
+    // Название — на всех языках, а не только на языке админки.
     .or(
-      `name->>${locale}.ilike.%${safe}%,product_code.ilike.%${safe}%,origin_code.ilike.%${safe}%,make.ilike.%${safe}%,model.ilike.%${safe}%`
+      [
+        ...locales.map((l) => `name->>${l}.ilike.%${safe}%`),
+        `product_code.ilike.%${safe}%`,
+        `origin_code.ilike.%${safe}%`,
+        `make.ilike.%${safe}%`,
+        `model.ilike.%${safe}%`,
+      ].join(",")
     )
     .limit(20);
 
