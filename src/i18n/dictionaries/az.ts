@@ -279,6 +279,7 @@ const az: Dictionary = {
     tableLogo: "Loqo",
     confirmDeleteBrand: "Bu brendi silmək istəyirsiniz?",
     searchPlaceholder: "Axtarış…",
+    ordersSearchPlaceholder: "Məhsul kodu, sifariş №, müştəri…",
     noResults: "Heç nə tapılmadı.",
     productsColPhoto: "Foto",
     productsColProductCode: "Məhsul kodu",

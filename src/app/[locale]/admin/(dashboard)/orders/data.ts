@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthUserById, listAllAuthUsers } from "@/lib/supabase/authUsers";
 import { readAllPages } from "@/lib/supabase/paginate";
 import type { Locale } from "@/i18n/locales";
+import { canBeProductCode, matchesProductCode } from "./productCodeSearch";
 
 export const ORDERS_PAGE_SIZE = 20;
 
@@ -122,24 +123,78 @@ export type OrderSummaryRow = {
   status: OrderStatus | null;
   warehouseName: string | null;
   warehouseAddress: string | null;
+  /** Товары заказа, чей код совпал с поиском, — чтобы было видно, почему заказ
+   * нашёлся и сколько штук в нём заказали. Без поиска по коду список пуст. */
+  matchedProducts: MatchedProduct[];
 };
+
+export type MatchedProduct = { id: string; code: string; name: string; quantity: number };
+
+/** Товары каталога, чей код подходит под запрос. Каталог читается целиком:
+ * код сравнивается и без точек с пробелами, чего фильтр PostgREST не умеет. */
+async function findProductsByCode(
+  admin: ReturnType<typeof createAdminClient>,
+  query: string,
+  locale: Locale
+): Promise<Map<string, { code: string; name: string }>> {
+  if (!canBeProductCode(query)) return new Map();
+
+  type Brand = { initials: string | null };
+  type CodeRow = {
+    id: string;
+    name: Record<string, string> | null;
+    product_code: string | null;
+    origin_code: string | null;
+    brands: Brand | Brand[] | null;
+  };
+  const products = await readAllPages<CodeRow>((from, to) =>
+    admin
+      .from("products")
+      .select("id, name, product_code, origin_code, brands(initials)")
+      .order("id")
+      .range(from, to)
+  );
+
+  const matching = products.filter((product) => {
+    const brand = Array.isArray(product.brands) ? product.brands[0] : product.brands;
+    return matchesProductCode(
+      {
+        productCode: product.product_code,
+        originCode: product.origin_code,
+        brandInitials: brand?.initials ?? null,
+      },
+      query
+    );
+  });
+
+  return new Map(
+    matching.map((product) => [
+      product.id,
+      {
+        code: product.product_code ?? product.origin_code ?? "",
+        name: product.name?.[locale] ?? product.name?.ru ?? "",
+      },
+    ])
+  );
+}
 
 export async function getOrdersList(
   locale: Locale,
   options: { query?: string; page?: number } = {}
 ): Promise<{ rows: OrderSummaryRow[]; total: number }> {
   const admin = createAdminClient();
-  type ListRow = Omit<OrderBaseRow, "product_name">;
+  const query = options.query?.trim().toLowerCase() ?? "";
+  type ListRow = Omit<OrderBaseRow, "product_name"> & { product_id: string | null };
   // Постранично: PostgREST отдаёт не больше 1000 строк за ответ, а строка
   // здесь — одна позиция заказа. Одним запросом список видел только последнюю
   // тысячу позиций (примерно месяц заказов), а всё, что старше, пропадало.
   // Второй ключ сортировки (id) не даёт страницам перекрываться.
-  const [baseRows, returns] = await Promise.all([
+  const [baseRows, returns, productsByCode] = await Promise.all([
     readAllPages<ListRow>((from, to) =>
       admin
         .from("orders")
         .select(
-          "id, customer_id, order_number, quantity, price_at_order, discounted_price, status, created_at, updated_at, warehouse_id"
+          "id, customer_id, order_number, product_id, quantity, price_at_order, discounted_price, status, created_at, updated_at, warehouse_id"
         )
         .order("created_at", { ascending: false })
         .order("id")
@@ -147,6 +202,7 @@ export async function getOrdersList(
     ),
     // Только строки, по которым что-то вернули, — их немного.
     readReturnInfo(admin, null),
+    findProductsByCode(admin, query, locale),
   ]);
 
   type Group = {
@@ -158,6 +214,7 @@ export async function getOrdersList(
     statuses: Set<OrderStatus>;
     warehouseId: string | null;
     warehouseUpdatedAt: string;
+    matched: Map<string, MatchedProduct>;
   };
   const byNumber = new Map<number, Group>();
 
@@ -171,6 +228,7 @@ export async function getOrdersList(
       statuses: new Set<OrderStatus>(),
       warehouseId: null,
       warehouseUpdatedAt: "",
+      matched: new Map<string, MatchedProduct>(),
     };
 
     group.lineCount += 1;
@@ -187,6 +245,16 @@ export async function getOrdersList(
     if (row.warehouse_id && row.updated_at > group.warehouseUpdatedAt) {
       group.warehouseId = row.warehouse_id;
       group.warehouseUpdatedAt = row.updated_at;
+    }
+
+    const product = row.product_id ? productsByCode.get(row.product_id) : undefined;
+    if (row.product_id && product) {
+      const already = group.matched.get(row.product_id)?.quantity ?? 0;
+      group.matched.set(row.product_id, {
+        id: row.product_id,
+        ...product,
+        quantity: already + row.quantity,
+      });
     }
 
     byNumber.set(row.order_number, group);
@@ -228,17 +296,18 @@ export async function getOrdersList(
         status: statuses.length === 1 ? statuses[0] : null,
         warehouseName: warehouse?.name ?? null,
         warehouseAddress: warehouse?.address ?? null,
+        matchedProducts: Array.from(group.matched.values()),
       };
     })
     .filter((row): row is OrderSummaryRow => row !== null);
 
-  const query = options.query?.trim().toLowerCase();
   if (query) {
     // Номер заказа ищется и с решёткой, и без неё: в переписке его пишут
     // то так, то так.
     const asNumber = query.replace(/^№/, "");
     rows = rows.filter(
       (row) =>
+        row.matchedProducts.length > 0 ||
         `${row.name} ${row.phone} ${row.email}`.toLowerCase().includes(query) ||
         String(row.orderNumber).includes(asNumber)
     );

@@ -277,6 +277,7 @@ export type Dictionary = {
     tableLogo: string;
     confirmDeleteBrand: string;
     searchPlaceholder: string;
+    ordersSearchPlaceholder: string;
     noResults: string;
     productsColPhoto: string;
     productsColProductCode: string;

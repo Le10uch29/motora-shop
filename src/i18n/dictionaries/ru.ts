@@ -288,6 +288,7 @@ const ru: Dictionary = {
     tableLogo: "Лого",
     confirmDeleteBrand: "Удалить этот бренд?",
     searchPlaceholder: "Поиск…",
+    ordersSearchPlaceholder: "Код товара, № заказа, клиент…",
     noResults: "Ничего не найдено.",
     productsColPhoto: "Фото",
     productsColProductCode: "Код продукта",

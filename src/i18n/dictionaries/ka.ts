@@ -279,6 +279,7 @@ const ka: Dictionary = {
     tableLogo: "ლოგო",
     confirmDeleteBrand: "გსურთ ამ ბრენდის წაშლა?",
     searchPlaceholder: "ძებნა…",
+    ordersSearchPlaceholder: "კოდი, შეკვეთის №, კლიენტი…",
     noResults: "ვერაფერი მოიძებნა.",
     productsColPhoto: "ფოტო",
     productsColProductCode: "პროდუქტის კოდი",

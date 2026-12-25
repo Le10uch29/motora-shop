@@ -8,6 +8,9 @@ import { formatGel } from "@/lib/currency";
 import type { Dictionary } from "@/i18n/dictionary";
 import type { Locale } from "@/i18n/locales";
 
+/** Сколько найденных по коду товаров показывать в строке заказа. */
+const MATCHED_PRODUCTS_SHOWN = 3;
+
 /**
  * Список заказов — по одной строке на оформление.
  *
@@ -72,7 +75,22 @@ export default function OrdersListClient({
                   </td>
                   <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-50">{row.name}</td>
                   <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">{row.phone || "—"}</td>
-                  <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">{row.lineCount}</td>
+                  <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
+                    {row.lineCount}
+                    {row.matchedProducts.length > 0 && (
+                      <ul className="mt-1 flex flex-col gap-0.5 text-xs">
+                        {row.matchedProducts.slice(0, MATCHED_PRODUCTS_SHOWN).map((product) => (
+                          <li key={product.id}>
+                            <span className="font-medium text-orange-600">{product.code}</span>{" "}
+                            {product.name} × {product.quantity}
+                          </li>
+                        ))}
+                        {row.matchedProducts.length > MATCHED_PRODUCTS_SHOWN && (
+                          <li>+{row.matchedProducts.length - MATCHED_PRODUCTS_SHOWN}</li>
+                        )}
+                      </ul>
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     {row.status ? (
                       <span

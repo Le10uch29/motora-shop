@@ -33,7 +33,7 @@ export default async function OrdersPage({
         emptyMessage={query ? dict.admin.noResults : dict.admin.emptyOrders}
         searchSlot={
           <form key="search" className="flex items-center gap-2">
-            <AdminSearchBox defaultValue={query} placeholder={dict.admin.searchPlaceholder} />
+            <AdminSearchBox defaultValue={query} placeholder={dict.admin.ordersSearchPlaceholder} />
           </form>
         }
       />
