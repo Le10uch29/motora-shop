@@ -58,6 +58,7 @@ SheetJS), поэтому для `npm install` нужен доступ к это�
 | `npm run dev` / `build` / `start` | Разработка, сборка, запуск собранного. |
 | `npm run lint` | ESLint. |
 | `npm test` | Тесты (Vitest). |
+| `npm run holiday new-year` / `npm run holiday off` | Включает и выключает праздничное оформление, см. `src/holiday/README.md`. |
 | `npm run seed` | Разово переносит бренды и тексты страниц в базу. Товары не трогает. |
 | `npm run seed:categories` | Заводит стартовый справочник категорий. Идемпотентный: создаёт только недостающее, ничего не перезаписывает. |
 | `npm run create-admin -- email пароль Имя Фамилия [телефон]` | Создаёт первого админа (учётка в Auth и профиль в `staff`). |

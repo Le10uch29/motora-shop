@@ -11,6 +11,7 @@
     "seed:categories": "tsx --env-file=.env.local scripts/seed-categories.ts",
     "create-admin": "tsx --env-file=.env.local scripts/create-first-admin.ts",
     "optimize-images": "tsx --env-file=.env.local scripts/optimize-product-images.ts",
+    "holiday": "tsx src/holiday/cli.ts",
     "test": "vitest run"
   },
   "dependencies": {

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
 
 /** One hero banner.
@@ -26,7 +27,12 @@ const SLIDES: HeroSlide[] = [
  * never leaves empty space beside the picture: 4:3 on phones, widening in
  * steps to the 3.2:1 desktop format. Every slide shares that ratio, so slides
  * are the same height as each other. */
-export default function Hero() {
+export default function Hero({
+  children,
+}: {
+  /** Необязательный слой поверх картинки (праздничное украшение). */
+  children?: ReactNode;
+}) {
   const slide = SLIDES[0];
 
   return (
@@ -53,6 +59,7 @@ export default function Hero() {
         className={`object-cover ${slide.mobileSrc ? "hidden sm:block" : ""}`}
         style={{ objectPosition: slide.position }}
       />
+      {children}
     </div>
   );
 }

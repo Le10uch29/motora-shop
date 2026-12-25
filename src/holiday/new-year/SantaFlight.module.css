@@ -1,0 +1,149 @@
+/* Слой лежит внутри баннера; края обрезает сам баннер (overflow-hidden). */
+.sky {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+}
+
+/* Прилетает слева, висит с поздравлением, улетает вправо. */
+.flight {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqh;
+  /* Не цеплять полозьями сугробы внизу баннера. */
+  padding-bottom: 10cqh;
+  animation: fly 11s both;
+}
+
+.greeting {
+  max-width: 92cqw;
+  padding: 0.5em 1.1em;
+  border-radius: 1.2em;
+  background: #fff;
+  color: #b91c1c;
+  font-size: clamp(1rem, 2.1cqw, 2.1rem);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+  animation: speak 11s both;
+}
+
+.sleigh {
+  width: min(92cqw, max(20rem, 52cqw), 170cqh);
+  height: auto;
+  filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.35));
+  animation: bob 1.8s ease-in-out infinite alternate;
+}
+
+.legFront,
+.legBack {
+  transform-box: fill-box;
+  animation: gallop 0.5s ease-in-out infinite alternate;
+}
+
+.legFront {
+  transform-origin: 0 0;
+}
+
+.legBack {
+  transform-origin: 100% 0;
+  animation-direction: alternate-reverse;
+}
+
+.wave {
+  transform-origin: 168px 112px;
+  animation: wave 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes fly {
+  0% {
+    transform: translate(-105%, 18%) rotate(-5deg);
+    animation-timing-function: cubic-bezier(0.16, 0.7, 0.3, 1);
+  }
+  24% {
+    transform: none;
+  }
+  72% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  100% {
+    transform: translate(105%, -28%) rotate(-7deg);
+  }
+}
+
+@keyframes speak {
+  0%,
+  21% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  26%,
+  69% {
+    opacity: 1;
+    transform: none;
+  }
+  73%,
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes bob {
+  from {
+    transform: translateY(-1.5%);
+  }
+  to {
+    transform: translateY(2.5%) rotate(1deg);
+  }
+}
+
+@keyframes gallop {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(16deg);
+  }
+}
+
+@keyframes wave {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
+
+@keyframes appear {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: 1;
+  }
+}
+
+/* Просили систему не двигать картинки — Санта просто появляется и исчезает. */
+@media (prefers-reduced-motion: reduce) {
+  .flight {
+    animation: appear 7s both;
+  }
+
+  .greeting,
+  .sleigh,
+  .legFront,
+  .legBack,
+  .wave {
+    animation: none;
+  }
+}

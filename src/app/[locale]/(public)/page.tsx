@@ -13,6 +13,7 @@ import { getDictionary } from "@/i18n/getDictionary";
 import ProductCard from "@/components/ProductCard";
 import FeaturedCarousel from "@/components/FeaturedCarousel";
 import Hero from "@/components/Hero";
+import { HolidayHero } from "@/holiday";
 
 export default async function Home({ params }: PageProps<"/[locale]">) {
   const { locale } = await params;
@@ -53,7 +54,9 @@ export default async function Home({ params }: PageProps<"/[locale]">) {
         {/* The banner carries no text of its own; the heading stays for screen
             readers and search engines only. */}
         <h1 className="sr-only">{dict.home.heroTitle}</h1>
-        <Hero />
+        <Hero>
+          <HolidayHero locale={locale} />
+        </Hero>
       </section>
 
       {/* Categories with their photos come first, straight under the banner:
