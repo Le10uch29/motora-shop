@@ -784,6 +784,18 @@ export type Dictionary = {
     cancel: string;
     irreversible: string;
   };
+  favorites: {
+    title: string;
+    hint: string;
+    emptyTitle: string;
+    emptyText: string;
+    goToCatalog: string;
+    addAria: string;
+    removeAria: string;
+    removeButton: string;
+    newBadge: string;
+    newArrivals: string;
+  };
   cart: {
     title: string;
     emptyTitle: string;

@@ -38,7 +38,7 @@ export default function SearchSuggestionsDropdown({
   // 73px). Элемент остаётся потомком формы, так что закрытие по клику мимо
   // (оно проверяет попадание клика внутрь формы) продолжает работать.
   return (
-    <div className="absolute inset-x-0 top-full z-30 mt-2 max-h-[70vh] overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white shadow-xl max-sm:fixed max-sm:inset-x-3 max-sm:top-[4.75rem] max-sm:mt-0 max-sm:max-h-[calc(100dvh-6rem)] dark:border-zinc-700 dark:bg-zinc-900">
+    <div className="absolute inset-x-0 top-full z-30 mt-2 max-h-[70vh] overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white shadow-xl max-sm:fixed max-sm:inset-x-3 max-sm:top-[7.5rem] max-sm:mt-0 max-sm:max-h-[calc(100dvh-8.5rem)] dark:border-zinc-700 dark:bg-zinc-900">
       {results.length === 0 ? (
         <p className="px-4 py-4 text-sm text-zinc-500">
           {loading ? "…" : dict.noResultsLabel}

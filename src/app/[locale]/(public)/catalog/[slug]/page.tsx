@@ -9,6 +9,7 @@ import { getDictionary } from "@/i18n/getDictionary";
 import ProductGallery from "@/components/ProductGallery";
 import BrandLogo from "@/components/BrandLogo";
 import AddToCartButton from "@/components/AddToCartButton";
+import FavoriteButton from "@/components/FavoriteButton";
 import FitmentList from "@/components/FitmentList";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import OemCodeList from "@/components/OemCodeList";
@@ -95,6 +96,11 @@ export default async function ProductPage({
                     {t(product.badge, locale)}
                   </span>
                 )}
+                <FavoriteButton
+                  productId={product.id}
+                  labels={{ add: dict.favorites.addAria, remove: dict.favorites.removeAria }}
+                  className="absolute right-2 top-2"
+                />
               </>
             }
           />

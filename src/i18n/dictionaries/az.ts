@@ -778,6 +778,18 @@ const az: Dictionary = {
     cancel: "Ləğv et",
     irreversible: "Bu əməliyyatı geri qaytarmaq mümkün deyil.",
   },
+  favorites: {
+    title: "Seçilmişlər",
+    hint: "Seçilmiş məhsul anbara daxil olanda yuxarıdakı ürəyin yanında say, məhsulun üzərində isə NEW nişanı görünəcək.",
+    emptyTitle: "Seçilmişlər boşdur",
+    emptyText: "Məhsulun üzərindəki ürəyə toxunun, hər yeni daxilolma barədə burada məlumat verəcəyik.",
+    goToCatalog: "Kataloqa keç",
+    addAria: "Seçilmişlərə əlavə et",
+    removeAria: "Seçilmişlərdən sil",
+    removeButton: "Seçilmişlərdən sil",
+    newBadge: "New",
+    newArrivals: "Yeni daxilolmalar",
+  },
   cart: {
     title: "Səbət",
     emptyTitle: "Səbət boşdur",

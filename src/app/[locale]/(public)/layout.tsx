@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import { FavoritesProvider } from "@/context/FavoritesContext";
 import { HolidayBackground } from "@/holiday";
 import { isLocale } from "@/i18n/locales";
 import { getDictionary } from "@/i18n/getDictionary";
@@ -23,13 +24,13 @@ export default async function PublicLayout({
   const dict = await getDictionary(locale);
 
   return (
-    <>
+    <FavoritesProvider>
       <Header locale={locale} dict={dict} />
       {children}
       {/* Прямо перед подвалом: украшения держатся низа экрана, но не заходят
           за подвал. */}
       <HolidayBackground />
       <Footer locale={locale} dict={dict} />
-    </>
+    </FavoritesProvider>
   );
 }

@@ -8,6 +8,7 @@ import type { Brand } from "@/lib/brands";
 import ProductVisual from "@/components/ProductVisual";
 import BrandLogo from "@/components/BrandLogo";
 import ProductCardAddToCart from "@/components/ProductCardAddToCart";
+import FavoriteButton from "@/components/FavoriteButton";
 import FitmentList from "@/components/FitmentList";
 import { primaryOem } from "@/lib/oem";
 
@@ -16,11 +17,14 @@ export default function ProductCard({
   locale,
   dict,
   brands = [],
+  isNew = false,
 }: {
   product: Product;
   locale: Locale;
   dict: Dictionary;
   brands?: Brand[];
+  /** Метка «NEW» — товар пополнился (страница избранного). */
+  isNew?: boolean;
 }) {
   const brand = brands.find((b) => b.slug === product.brand);
   const percent = discountPercent(product);
@@ -35,11 +39,9 @@ export default function ProductCard({
     // translate-* sets the CSS `translate` property, so that's what's animated.
     // Карточка на 10% уже своей ячейки и выровнена по центру: при полной
     // ширине они выходили крупнее, чем нужно для мелкой детали.
-    <div
-      className={`mx-auto flex w-[90%] ${soldOut ? "" : "group"}`}
-      aria-disabled={soldOut || undefined}
-    >
+    <div className={`relative mx-auto flex w-[90%] ${soldOut ? "" : "group"}`}>
       <div
+        aria-disabled={soldOut || undefined}
         className={`flex flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-md shadow-black/5 dark:border-zinc-800 dark:bg-zinc-900 ${
           soldOut
             ? "cursor-not-allowed select-none opacity-60 grayscale"
@@ -72,6 +74,11 @@ export default function ProductCard({
             {product.badge && (
               <span className="absolute bottom-3 right-3 rounded-full bg-black/80 px-2.5 py-1 text-xs font-medium text-white">
                 {t(product.badge, locale)}
+              </span>
+            )}
+            {isNew && (
+              <span className="absolute bottom-3 left-3 rounded-full bg-red-600 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white shadow">
+                {dict.favorites.newBadge}
               </span>
             )}
             {soldOut && (
@@ -149,6 +156,14 @@ export default function ProductCard({
           )}
         </div>
       </div>
+      {/* Рядом с карточкой, а не внутри: карточка закончившегося товара серая и
+          неактивная, а следить нужно именно за такими. Сдвиг при наведении
+          повторяет сдвиг карточки. */}
+      <FavoriteButton
+        productId={product.id}
+        labels={{ add: dict.favorites.addAria, remove: dict.favorites.removeAria }}
+        className="absolute right-3 top-3 group-hover:translate-x-[5px] group-hover:-translate-y-[5px] motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0"
+      />
     </div>
   );
 }

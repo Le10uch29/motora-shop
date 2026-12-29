@@ -244,14 +244,23 @@ export const getFeaturedProducts = cache(async (limit = 4): Promise<Product[]> =
   return withAvailableStock((items as unknown as ProductRow[]).map(mapRow));
 });
 
+/** Сколько id помещать в один запрос: они уходят в адресе, а его длина ограничена. */
+const IDS_PER_REQUEST = 100;
+
 /** Товары по списку id — в порядке списка (так их расставил админ в
  * «Акциях»), но закончившиеся уходят в конец, как и везде на витрине.
  * Удалённые товары просто пропускаются. */
 export async function getProductsByIds(ids: string[]): Promise<Product[]> {
   if (ids.length === 0) return [];
   const supabase = await createClient();
-  const { data } = await supabase.from("products").select(SELECT_COLUMNS).in("id", ids);
-  const products = await withAvailableStock(((data ?? []) as unknown as ProductRow[]).map(mapRow));
+  const chunks = Array.from({ length: Math.ceil(ids.length / IDS_PER_REQUEST) }, (_, i) =>
+    ids.slice(i * IDS_PER_REQUEST, (i + 1) * IDS_PER_REQUEST)
+  );
+  const responses = await Promise.all(
+    chunks.map((chunk) => supabase.from("products").select(SELECT_COLUMNS).in("id", chunk))
+  );
+  const rows = responses.flatMap(({ data }) => (data ?? []) as unknown as ProductRow[]);
+  const products = await withAvailableStock(rows.map(mapRow));
   const byId = new Map(products.map((product) => [product.id, product]));
   return inStockFirst(ids.map((id) => byId.get(id)).filter((p): p is Product => Boolean(p)));
 }
