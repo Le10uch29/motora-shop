@@ -450,17 +450,17 @@ export async function getCatalogPage(
     brandId = brandRow.id;
   }
 
-  // No products at all in the chosen category: answer without asking the
-  // database, since `.in("id", [])` would be a pointless round trip.
-  if (filters.productIds && filters.productIds.length === 0) {
-    return { items: [], total: 0 };
-  }
+  // Связь с категориями не размножает строки: товар из двух подкатегорий одной
+  // категории приходит и считается один раз.
+  const columns = filters.categoryIds
+    ? `${SELECT_COLUMNS}, scope:product_categories!inner(category_id)`
+    : SELECT_COLUMNS;
 
   const run = (inStock: boolean, from: number, to: number) => {
-    let query = supabase.from("products").select(SELECT_COLUMNS, { count: "exact" });
+    let query = supabase.from("products").select(columns, { count: "exact" });
     query = inStock ? query.gt("stock", 0) : query.lte("stock", 0);
 
-    if (filters.productIds) query = query.in("id", filters.productIds);
+    if (filters.categoryIds) query = query.in("scope.category_id", filters.categoryIds);
     if (brandId) query = query.eq("brand_id", brandId);
     // One vehicle of the part has to carry both the make and the model (jsonb
     // containment matches them within a single array element), so a part for a
@@ -501,15 +501,11 @@ export type ProductFilters = {
   make?: string;
   model?: string;
   brand?: BrandSlug;
-  /** Narrows the result to these products and nothing else.
+  /** Только товары из этих категорий (категория вместе с подкатегориями).
    *
-   * This is how the category filter works: the ids are looked up from the
-   * join table first (see productIdsInCategories) rather than joining it into
-   * the query here. A product filed under two subcategories of one category
-   * would otherwise come back twice and be counted twice, which breaks both
-   * the result list and its page count. An empty array means "nothing
-   * matches", which is different from leaving it out. */
-  productIds?: string[];
+   * Раньше сюда приходил список id товаров, но на сотнях товаров он не
+   * помещается в адрес запроса, и страница категории переставала работать. */
+  categoryIds?: string[];
   yearFrom?: number;
   yearTo?: number;
   query?: string;

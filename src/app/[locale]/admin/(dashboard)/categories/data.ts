@@ -76,7 +76,7 @@ export async function getAdminCategory(id: string): Promise<Category | undefined
 export async function getAdminCategoryCounts(): Promise<Record<string, number>> {
   const supabase = await createClient();
   const rows = await readAllPages<{ category_id: string }>((from, to) =>
-    supabase.from("product_categories").select("category_id").range(from, to)
+    supabase.from("product_categories").select("category_id").order("id").range(from, to)
   );
   const counts: Record<string, number> = {};
   for (const row of rows) counts[row.category_id] = (counts[row.category_id] ?? 0) + 1;
@@ -103,7 +103,7 @@ export type CategoryProductRow = {
   image: string | null;
 };
 
-type ProductRow = {
+export type ProductRow = {
   id: string;
   slug: string;
   product_code: string | null;
@@ -116,9 +116,9 @@ type ProductRow = {
   images: string[] | null;
 };
 
-const PRODUCT_COLUMNS = "id, slug, product_code, origin_code, name, make, model, price, stock, images";
+export const PRODUCT_COLUMNS = "id, slug, product_code, origin_code, name, make, model, price, stock, images";
 
-function mapProduct(row: ProductRow, locale: Locale): CategoryProductRow {
+export function mapProduct(row: ProductRow, locale: Locale): CategoryProductRow {
   return {
     id: row.id,
     slug: row.slug,
@@ -133,27 +133,22 @@ function mapProduct(row: ProductRow, locale: Locale): CategoryProductRow {
   };
 }
 
-/** The products of one category. Read in two steps — links first, then the
- * products themselves — rather than as one embedded query, so a product
- * linked to this category twice over can't come back twice. */
+/** The products of one category. Связь подключена к запросу, а не передана
+ * списком id: на сотнях товаров такой список не помещается в адрес запроса. */
 export async function getCategoryProducts(
   categoryId: string,
   locale: Locale
 ): Promise<CategoryProductRow[]> {
   const supabase = await createClient();
-  const links = await readAllPages<{ product_id: string }>((from, to) =>
-    supabase.from("product_categories").select("product_id").eq("category_id", categoryId).range(from, to)
-  );
-  const ids = Array.from(new Set(links.map((link) => link.product_id)));
-  if (ids.length === 0) return [];
-
   const rows = await readAllPages<ProductRow>((from, to) =>
     supabase
       .from("products")
-      .select(PRODUCT_COLUMNS)
-      .in("id", ids)
+      .select(`${PRODUCT_COLUMNS}, scope:product_categories!inner(category_id)`)
+      .eq("scope.category_id", categoryId)
       .order("created_at", { ascending: false })
+      .order("id")
       .range(from, to)
+      .returns<ProductRow[]>()
   );
   return rows.map((row) => mapProduct(row, locale));
 }
@@ -164,7 +159,7 @@ export async function getCategoryProducts(
 export async function getUncategorizedProducts(locale: Locale): Promise<CategoryProductRow[]> {
   const supabase = await createClient();
   const links = await readAllPages<{ product_id: string }>((from, to) =>
-    supabase.from("product_categories").select("product_id").range(from, to)
+    supabase.from("product_categories").select("product_id").order("id").range(from, to)
   );
   const categorized = new Set(links.map((link) => link.product_id));
 
@@ -173,6 +168,7 @@ export async function getUncategorizedProducts(locale: Locale): Promise<Category
       .from("products")
       .select(PRODUCT_COLUMNS)
       .order("created_at", { ascending: false })
+      .order("id")
       .range(from, to)
   );
   return rows.filter((row) => !categorized.has(row.id)).map((row) => mapProduct(row, locale));
@@ -185,7 +181,7 @@ export async function getCatalogTotals(): Promise<{ all: number; uncategorized: 
   const [{ count: all }, links] = await Promise.all([
     supabase.from("products").select("id", { count: "exact", head: true }),
     readAllPages<{ product_id: string }>((from, to) =>
-      supabase.from("product_categories").select("product_id").range(from, to)
+      supabase.from("product_categories").select("product_id").order("id").range(from, to)
     ),
   ]);
   const categorized = new Set(links.map((link) => link.product_id)).size;

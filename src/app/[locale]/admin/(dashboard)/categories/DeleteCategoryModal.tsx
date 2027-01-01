@@ -3,16 +3,19 @@ import { useEscapeKey } from "@/hooks/useEscapeKey";
 
 import { useState, useTransition } from "react";
 import { createPortal } from "react-dom";
+import { useConfirm } from "@/context/ConfirmContext";
 import { deleteCategoryAction, type DeleteCategoryMode } from "./actions";
+import { previewCategoryProductsAction } from "./bulkActions";
 import type { Category } from "@/lib/categories";
 import type { Dictionary } from "@/i18n/dictionary";
 import type { Locale } from "@/i18n/locales";
 
 /**
- * Deleting a category always asks what happens to its products first — they
- * are never deleted along with it. Either the links are dropped (the products
- * keep existing with no category and show up under "Все товары") or they are
- * moved to another category.
+ * Deleting a category always asks what happens to its products first. By
+ * default they only lose the category and stay in the shop under "Все товары";
+ * they can be moved to another category instead. Deleting them together with
+ * the category is a separate, red choice: it shows exactly how many products
+ * will go and asks once more before doing anything.
  */
 export default function DeleteCategoryModal({
   locale,
@@ -38,18 +41,48 @@ export default function DeleteCategoryModal({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function handleDelete() {
+  const confirm = useConfirm();
+  /** Сколько товаров исчезнет вместе с категорией — null, пока не посчитано. */
+  const [preview, setPreview] = useState<{ doomed: number; kept: number } | null>(null);
+
+  function loadPreview() {
+    setPreview(null);
+    startTransition(async () => {
+      const { doomed, kept, error: failure } = await previewCategoryProductsAction(locale, category.id);
+      if (failure) setError(failure);
+      else setPreview({ doomed, kept });
+    });
+  }
+
+  function chooseWithProducts() {
+    setMode("delete_products");
+    setError(null);
+    loadPreview();
+  }
+
+  async function handleDelete() {
+    if (mode === "delete_products") {
+      if (!preview) return;
+      const isConfirmed = await confirm({
+        message: dict.confirmDeleteCategoryWithProducts.replace("{name}", category.name[locale] || category.name.ru),
+        details: dict.confirmDeleteCategoryWithProductsDetails.replace("{count}", String(preview.doomed)),
+        confirmLabel: dict.deleteCategoryWithProductsButton,
+        tone: "danger",
+      });
+      if (!isConfirmed) return;
+    }
     setError(null);
     startTransition(async () => {
-      const result = await deleteCategoryAction(
-        locale,
-        category.id,
-        category.name.ru,
-        mode,
-        mode === "move" ? targetId : undefined
-      );
-      if (result.error) setError(result.error);
-      else onClose();
+      const result = await deleteCategoryAction(locale, category.id, category.name.ru, mode, {
+        targetCategoryId: mode === "move" ? targetId : undefined,
+        expectedDoomed: preview?.doomed,
+      });
+      if (!result.error) return onClose();
+      if (result.error !== "products_changed") return setError(result.error);
+      // Пока окно было открыто, товаров стало больше или меньше: показываем
+      // новое число и ждём нового решения.
+      setError(dict.deleteCategoryProductsChanged);
+      loadPreview();
     });
   }
 
@@ -110,6 +143,33 @@ export default function DeleteCategoryModal({
                   ))}
                 </select>
               )}
+              <label className="flex items-start gap-2 text-sm font-medium text-red-600">
+                <input
+                  type="radio"
+                  name="delete-mode"
+                  checked={mode === "delete_products"}
+                  onChange={chooseWithProducts}
+                  className={radioClass}
+                />
+                {dict.deleteCategoryWithProducts}
+              </label>
+              {mode === "delete_products" && (
+                <p className="ml-6 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-400">
+                  {preview ? (
+                    <>
+                      {dict.deleteCategoryDoomed} <b>{preview.doomed}</b>
+                      {preview.kept > 0 && (
+                        <>
+                          <br />
+                          {dict.deleteCategoryKept} {preview.kept}
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    dict.bulkWorking
+                  )}
+                </p>
+              )}
             </div>
           </>
         ) : (
@@ -128,11 +188,11 @@ export default function DeleteCategoryModal({
           </button>
           <button
             type="button"
-            disabled={pending || (mode === "move" && !targetId)}
+            disabled={pending || (mode === "move" && !targetId) || (mode === "delete_products" && !preview)}
             onClick={handleDelete}
             className="flex-1 rounded-full bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-500 disabled:opacity-60"
           >
-            {dict.deleteCategoryConfirmButton}
+            {mode === "delete_products" ? dict.deleteCategoryWithProductsButton : dict.deleteCategoryConfirmButton}
           </button>
         </div>
       </div>

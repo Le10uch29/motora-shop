@@ -3,12 +3,24 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { readAllPages } from "@/lib/supabase/paginate";
 import { logAction } from "@/lib/logs";
-import { CATEGORIES_CACHE_TAG } from "@/lib/categories";
+import { PRODUCTS_CACHE_TAG } from "@/lib/productFilterMeta";
 import { slugify, uniqueSlug } from "@/lib/slug";
-import { isLocale, locales, type Locale } from "@/i18n/locales";
+import { isLocale, type Locale } from "@/i18n/locales";
 import type { LocalizedText } from "@/lib/products";
+import { splitByOtherCategories } from "./linkPlan";
+import {
+  attachProducts,
+  categoryWithChildren,
+  detachProducts,
+  ensurePrimary,
+  errorText,
+  inChunks,
+  linksOfProducts,
+  productIdsIn,
+  resolveTarget,
+  revalidateCategories,
+} from "./links";
 
 export type CategoryActionState = { error: string | null };
 
@@ -44,15 +56,6 @@ async function uploadImage(
   });
   if (error) throw new Error(error.message);
   return admin.storage.from("product-media").getPublicUrl(path).data.publicUrl;
-}
-
-/** Revalidates everything a category change can show up on: the admin pages,
- * the catalog and its category pages, and the home page's category block. */
-function revalidateCategories(locale: Locale) {
-  updateTag(CATEGORIES_CACHE_TAG);
-  revalidatePath(`/${locale}/admin/categories`, "layout");
-  revalidatePath(`/${locale}/catalog`, "layout");
-  revalidatePath(`/${locale}`);
 }
 
 async function takenSlugs(admin: ReturnType<typeof createAdminClient>, exceptId?: string) {
@@ -203,144 +206,95 @@ export async function setCategoryActiveAction(
   return { error: null };
 }
 
-/** What to do with the products of a category being deleted. The products
- * themselves are never deleted — the only question is where they end up. */
-export type DeleteCategoryMode = "uncategorize" | "move";
+/** What to do with the products of a category being deleted: leave them with
+ * no category, move them to another one, or delete them along with it. */
+export type DeleteCategoryMode = "uncategorize" | "move" | "delete_products";
 
 /**
  * Deletes a category (and, for a top-level one, its subcategories with it).
  *
  * "uncategorize" drops the links and leaves the products with no category, so
  * they stay in the shop and show up under "Все товары". "move" re-files them
- * under another category first. Either way `on delete cascade` only ever
- * reaches the link rows, never a product.
+ * under another category first. `on delete cascade` only ever reaches the link
+ * rows, never a product.
+ *
+ * "delete_products" is the only mode that removes products, and only those
+ * filed nowhere else: a product that is also in another category keeps living
+ * there. `expectedDoomed` is the number the admin was shown and agreed to — if
+ * the category has changed since, nothing is deleted.
  */
 export async function deleteCategoryAction(
   locale: Locale,
   id: string,
   label: string,
   mode: DeleteCategoryMode,
-  targetCategoryId?: string
+  options: { targetCategoryId?: string; expectedDoomed?: number } = {}
 ): Promise<{ error: string | null }> {
   const actor = await requireAdmin(locale);
   const admin = createAdminClient();
+  let deletedProducts = 0;
 
-  const { data: children } = await admin.from("categories").select("id").eq("parent_id", id);
-  const doomedIds = [id, ...(children ?? []).map((c) => c.id)];
+  try {
+    const doomedCategoryIds = await categoryWithChildren(admin, id);
+    const productIds = await productIdsIn(admin, doomedCategoryIds);
 
-  if (mode === "move") {
-    if (!targetCategoryId) return { error: "missing_target" };
-    if (doomedIds.includes(targetCategoryId)) return { error: "target_inside_deleted" };
+    if (mode === "move") {
+      const { targetCategoryId } = options;
+      if (!targetCategoryId) return { error: "missing_target" };
+      if (doomedCategoryIds.includes(targetCategoryId)) return { error: "target_inside_deleted" };
+      await attachProducts(admin, productIds, targetCategoryId);
+    }
 
-    const links = await readAllPages<{ product_id: string }>((from, to) =>
-      admin.from("product_categories").select("product_id").in("category_id", doomedIds).range(from, to)
-    );
-    const productIds = Array.from(new Set(links.map((link) => link.product_id)));
-    if (productIds.length > 0) {
-      const { error } = await attachProducts(admin, productIds, targetCategoryId);
-      if (error) return { error };
+    let survivors = productIds;
+    if (mode === "delete_products") {
+      const { doomed, kept } = splitByOtherCategories(
+        await linksOfProducts(admin, productIds),
+        doomedCategoryIds
+      );
+      if (doomed.length !== options.expectedDoomed) return { error: "products_changed" };
+      // Товары — до категории: если удаление оборвётся, оставшиеся по-прежнему
+      // лежат в ней, и его можно просто повторить.
+      await inChunks(doomed, async (chunk) => {
+        const { error, count } = await admin
+          .from("products")
+          .delete({ count: "exact" })
+          .in("id", chunk);
+        if (error) throw new Error(error.message);
+        deletedProducts += count ?? 0;
+      });
+      survivors = kept;
+    }
+
+    const { error } = await admin.from("categories").delete().eq("id", id);
+    if (error) throw new Error(error.message);
+    // Удалённая категория могла быть основной у товара из нескольких категорий.
+    await ensurePrimary(admin, survivors);
+
+    await logAction(actor, "delete", "category", label, {
+      entityId: id,
+      details: { mode, ...(mode === "delete_products" ? { deletedProducts } : {}) },
+    });
+    return { error: null };
+  } catch (error) {
+    // Часть товаров уже могла удалиться — в журнале это должно остаться.
+    if (deletedProducts > 0) {
+      await logAction(actor, "delete", "product", `Удалено вместе с категорией «${label}»: ${deletedProducts}`, {
+        details: { categoryId: id, interrupted: true },
+      });
+    }
+    return { error: errorText(error) };
+  } finally {
+    revalidateCategories(locale);
+    if (mode === "delete_products") {
+      updateTag(PRODUCTS_CACHE_TAG);
+      revalidatePath(`/${locale}/admin/products`);
     }
   }
-
-  // The links to the deleted categories go with them (cascade); the products
-  // stay. Deleting the row is enough — no delete on products anywhere here.
-  const { error } = await admin.from("categories").delete().eq("id", id);
-  if (error) return { error: error.message };
-
-  await logAction(actor, "delete", "category", label, { entityId: id, details: { mode } });
-  revalidateCategories(locale);
-  return { error: null };
 }
 
 /**
- * Where a product filed under `categoryId` actually ends up.
- *
- * Picking a top-level category means "this category, subcategory not stated",
- * which is exactly what its "Разное" is for — the same rule the Excel import
- * follows. A category whose "Разное" was deleted by hand keeps the product on
- * itself rather than losing it.
- */
-async function resolveTargetCategory(
-  admin: ReturnType<typeof createAdminClient>,
-  categoryId: string
-): Promise<string> {
-  const { data: category } = await admin
-    .from("categories")
-    .select("id, parent_id")
-    .eq("id", categoryId)
-    .maybeSingle();
-  if (!category || category.parent_id !== null) return categoryId;
-
-  const { data: fallback } = await admin
-    .from("categories")
-    .select("id")
-    .eq("parent_id", categoryId)
-    .eq("is_default", true)
-    .maybeSingle();
-  return fallback?.id ?? categoryId;
-}
-
-/** Links products to a category, skipping the ones already there, and makes
- * it the primary category of every product that hasn't got one — so a product
- * filed for the first time gets its main category without anyone choosing. */
-async function attachProducts(
-  admin: ReturnType<typeof createAdminClient>,
-  productIds: string[],
-  targetId: string
-): Promise<{ error: string | null }> {
-  if (productIds.length === 0) return { error: null };
-  const categoryId = await resolveTargetCategory(admin, targetId);
-
-  const existing = await readAllPages<{ product_id: string; category_id: string; is_primary: boolean }>(
-    (from, to) =>
-      admin
-        .from("product_categories")
-        .select("product_id, category_id, is_primary")
-        .in("product_id", productIds)
-        .range(from, to)
-  );
-  const alreadyHere = new Set(
-    existing.filter((row) => row.category_id === categoryId).map((row) => row.product_id)
-  );
-  const hasPrimary = new Set(existing.filter((row) => row.is_primary).map((row) => row.product_id));
-
-  const rows = productIds
-    .filter((productId) => !alreadyHere.has(productId))
-    .map((productId) => ({
-      product_id: productId,
-      category_id: categoryId,
-      is_primary: !hasPrimary.has(productId),
-    }));
-  if (rows.length === 0) return { error: null };
-
-  const { error } = await admin.from("product_categories").insert(rows);
-  return { error: error?.message ?? null };
-}
-
-export async function addProductsToCategoryAction(
-  locale: Locale,
-  categoryId: string,
-  productIds: string[]
-): Promise<{ error: string | null }> {
-  const actor = await requireAdmin(locale);
-  const admin = createAdminClient();
-
-  const { error } = await attachProducts(admin, productIds, categoryId);
-  if (error) return { error };
-
-  await logAction(actor, "update", "category", `Товаров добавлено в категорию: ${productIds.length}`, {
-    entityId: categoryId,
-  });
-  revalidateCategories(locale);
-  return { error: null };
-}
-
-/**
- * Moves a product from one category to another.
- *
- * The product itself is untouched — only the link moves, and it keeps being
- * the primary one if it was. Moving onto a category the product is already in
- * just drops the old link instead of failing on the unique constraint.
+ * Moves a product from one category to another. The product itself is
+ * untouched — only the link moves, and it keeps being the primary one if it was.
  */
 export async function moveProductAction(
   locale: Locale,
@@ -350,46 +304,23 @@ export async function moveProductAction(
 ): Promise<{ error: string | null }> {
   const actor = await requireAdmin(locale);
   const admin = createAdminClient();
-  const toCategoryId = await resolveTargetCategory(admin, requestedCategoryId);
-  if (fromCategoryId === toCategoryId) return { error: null };
+  try {
+    const { id: toCategoryId } = await resolveTarget(admin, requestedCategoryId);
+    if (fromCategoryId === toCategoryId) return { error: null };
 
-  const { data: rows } = await admin
-    .from("product_categories")
-    .select("category_id, is_primary")
-    .eq("product_id", productId);
-  const current = (rows ?? []).find((row) => row.category_id === fromCategoryId);
-  const target = (rows ?? []).find((row) => row.category_id === toCategoryId);
+    await attachProducts(admin, [productId], toCategoryId);
+    await detachProducts(admin, [productId], [fromCategoryId], toCategoryId);
 
-  const { error: deleteError } = await admin
-    .from("product_categories")
-    .delete()
-    .eq("product_id", productId)
-    .eq("category_id", fromCategoryId);
-  if (deleteError) return { error: deleteError.message };
-
-  const keepsPrimary = current?.is_primary ?? false;
-  if (target) {
-    if (keepsPrimary && !target.is_primary) {
-      const { error } = await admin
-        .from("product_categories")
-        .update({ is_primary: true })
-        .eq("product_id", productId)
-        .eq("category_id", toCategoryId);
-      if (error) return { error: error.message };
-    }
-  } else {
-    const { error } = await admin
-      .from("product_categories")
-      .insert({ product_id: productId, category_id: toCategoryId, is_primary: keepsPrimary });
-    if (error) return { error: error.message };
+    await logAction(actor, "update", "category", "Товар перемещён между категориями", {
+      entityId: toCategoryId,
+      details: { productId, from: fromCategoryId, to: toCategoryId },
+    });
+    return { error: null };
+  } catch (error) {
+    return { error: errorText(error) };
+  } finally {
+    revalidateCategories(locale);
   }
-
-  await logAction(actor, "update", "category", "Товар перемещён между категориями", {
-    entityId: toCategoryId,
-    details: { productId, from: fromCategoryId, to: toCategoryId },
-  });
-  revalidateCategories(locale);
-  return { error: null };
 }
 
 /** Unlinks a product from a category. The product stays in the catalog; with
@@ -400,80 +331,16 @@ export async function detachProductAction(
   categoryId: string
 ): Promise<{ error: string | null }> {
   const actor = await requireAdmin(locale);
-  const admin = createAdminClient();
-
-  const { error } = await admin
-    .from("product_categories")
-    .delete()
-    .eq("product_id", productId)
-    .eq("category_id", categoryId);
-  if (error) return { error: error.message };
-
-  await logAction(actor, "update", "category", "Товар убран из категории", {
-    entityId: categoryId,
-    details: { productId },
-  });
-  revalidateCategories(locale);
-  return { error: null };
-}
-
-export type ProductSearchResult = {
-  id: string;
-  productCode: string;
-  originCode: string;
-  displayName: string;
-  make: string;
-  model: string;
-  alreadyInCategory: boolean;
-};
-
-/** Search for the "add an existing product" picker: by APLUS KOD, OEM code or
- * name, the same fields the admin product list searches on. Never creates a
- * product — this only ever links one that already exists. */
-export async function searchProductsForCategoryAction(
-  locale: Locale,
-  categoryId: string,
-  query: string
-): Promise<ProductSearchResult[]> {
-  await requireAdmin(locale);
-  const trimmed = query.trim();
-  if (trimmed.length < 2) return [];
-
-  const admin = createAdminClient();
-  // PostgREST's or-filter breaks on these characters in a raw value.
-  const safe = trimmed.replace(/[,()]/g, "");
-  const { data } = await admin
-    .from("products")
-    .select("id, product_code, origin_code, name, make, model")
-    // Название — на всех языках, а не только на языке админки.
-    .or(
-      [
-        ...locales.map((l) => `name->>${l}.ilike.%${safe}%`),
-        `product_code.ilike.%${safe}%`,
-        `origin_code.ilike.%${safe}%`,
-        `make.ilike.%${safe}%`,
-        `model.ilike.%${safe}%`,
-      ].join(",")
-    )
-    .limit(20);
-
-  const ids = (data ?? []).map((row) => row.id);
-  const { data: links } = ids.length
-    ? await admin
-        .from("product_categories")
-        .select("product_id")
-        .eq("category_id", categoryId)
-        .in("product_id", ids)
-    : { data: [] };
-  const here = new Set((links ?? []).map((link) => link.product_id));
-
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    productCode: row.product_code ?? "",
-    originCode: row.origin_code ?? "",
-    displayName: row.name?.[locale] ?? row.name?.ru ?? "",
-    make: row.make,
-    model: row.model ?? "",
-    alreadyInCategory: here.has(row.id),
-  }));
+  try {
+    await detachProducts(createAdminClient(), [productId], [categoryId]);
+    await logAction(actor, "update", "category", "Товар убран из категории", {
+      entityId: categoryId,
+      details: { productId },
+    });
+    return { error: null };
+  } catch (error) {
+    return { error: errorText(error) };
+  } finally {
+    revalidateCategories(locale);
+  }
 }

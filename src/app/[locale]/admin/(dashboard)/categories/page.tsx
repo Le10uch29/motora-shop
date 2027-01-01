@@ -5,7 +5,7 @@ import { getDictionary } from "@/i18n/getDictionary";
 import { requireAdmin } from "@/lib/auth";
 import { getAdminCategoryTree, getAdminCategoryCounts, categoryTotal, getCatalogTotals } from "./data";
 import CategoriesListClient, { type CategoryListItem } from "./CategoriesListClient";
-import { categoryOptions } from "./options";
+import { categoryOptions, categoryPicker } from "./options";
 
 export default async function AdminCategoriesPage({
   params,
@@ -56,6 +56,7 @@ export default async function AdminCategoriesPage({
         parent={null}
         items={items}
         allCategories={categoryOptions(tree, locale)}
+        pickerTree={categoryPicker(tree, locale)}
       />
     </main>
   );

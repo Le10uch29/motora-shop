@@ -87,7 +87,7 @@ export async function getZeroStockProductsCount(): Promise<number> {
  * Brand names live in another table, so the brands matching the word are
  * resolved to ids first and added as one more alternative — the same trick the
  * catalog search uses for localized make labels. */
-function adminSearchClause(word: string, brandIds: string[]): string | null {
+export function adminSearchClause(word: string, brandIds: string[]): string | null {
   // PostgREST's filter-string syntax breaks on these in a raw value.
   const safe = word.replace(/[,()]/g, "").trim();
   if (!safe) return null;

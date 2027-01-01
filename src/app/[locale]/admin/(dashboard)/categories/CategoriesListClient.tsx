@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import CategoryFormModal from "./CategoryFormModal";
 import DeleteCategoryModal from "./DeleteCategoryModal";
+import PickCategoryButton from "./PickCategoryButton";
+import { parseBulkFilters } from "./bulkFilters";
+import type { CategoryPickerNode } from "./options";
 import { setCategoryActiveAction } from "./actions";
 import { RowActionButton, PencilIcon, TrashIcon } from "@/components/admin/RowActions";
 import type { Category } from "@/lib/categories";
@@ -29,6 +32,7 @@ export default function CategoriesListClient({
   parent,
   items,
   allCategories,
+  pickerTree = [],
 }: {
   locale: Locale;
   dict: Dictionary["admin"];
@@ -37,6 +41,9 @@ export default function CategoriesListClient({
   /** Every category in the panel — the delete dialog offers these as the new
    * home for the products of the one being deleted. */
   allCategories: { id: string; parentId: string | null; label: string }[];
+  /** Категории для окна «куда добавить товары» — нужны только на верхнем
+   * уровне: внутри категории она уже известна. */
+  pickerTree?: CategoryPickerNode[];
 }) {
   const [formModal, setFormModal] = useState<{ mode: "create" | "edit"; category?: Category } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CategoryListItem | null>(null);
@@ -50,6 +57,10 @@ export default function CategoriesListClient({
       setError(result.error);
     });
   }
+
+  const bulkPath = `/${locale}/admin/categories/products`;
+  const bulkButtonClass =
+    "rounded-full border border-orange-600 px-5 py-2 text-sm font-semibold text-orange-600 transition-colors hover:bg-orange-600 hover:text-white";
 
   function hrefFor(category: Category): string {
     return parent
@@ -71,13 +82,29 @@ export default function CategoriesListClient({
         <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
           {parent ? parent.name[locale] || parent.name.ru : dict.categoriesTitle}
         </h1>
-        <button
-          type="button"
-          onClick={() => setFormModal({ mode: "create" })}
-          className="rounded-full bg-orange-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-orange-500"
-        >
-          {parent ? dict.addSubcategory : dict.addCategory}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {parent ? (
+            <Link href={`${bulkPath}/${parent.id}`} className={bulkButtonClass}>
+              {dict.bulkAddButton}
+            </Link>
+          ) : (
+            <PickCategoryButton
+              dict={dict}
+              basePath={bulkPath}
+              tree={pickerTree}
+              filters={parseBulkFilters({})}
+              label={dict.bulkAddButton}
+              className={bulkButtonClass}
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => setFormModal({ mode: "create" })}
+            className="rounded-full bg-orange-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-orange-500"
+          >
+            {parent ? dict.addSubcategory : dict.addCategory}
+          </button>
+        </div>
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}

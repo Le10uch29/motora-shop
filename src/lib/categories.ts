@@ -152,7 +152,7 @@ const fetchCategoryProductCounts = unstable_cache(
     // Серверный ключ — как в fetchCategories; доступ проверяется перед кэшем.
     const supabase = createAdminClient();
     const rows = await readAllPages<{ category_id: string }>((from, to) =>
-      supabase.from("product_categories").select("category_id").range(from, to)
+      supabase.from("product_categories").select("category_id").order("id").range(from, to)
     );
 
     const counts: Record<string, number> = {};
@@ -176,24 +176,6 @@ export function categoryProductTotal(
   counts: Record<string, number>
 ): number {
   return [node, ...node.children].reduce((total, c) => total + (counts[c.id] ?? 0), 0);
-}
-
-/** The products filed under any of these categories, as ids.
- *
- * Read through the join table rather than by embedding it in the catalog
- * query: a product linked to two of the categories being asked about would
- * otherwise come back twice and be counted twice. */
-export async function productIdsInCategories(categoryIds: string[]): Promise<string[]> {
-  if (categoryIds.length === 0) return [];
-  const supabase = await createClient();
-  const rows = await readAllPages<{ product_id: string }>((from, to) =>
-    supabase
-      .from("product_categories")
-      .select("product_id")
-      .in("category_id", categoryIds)
-      .range(from, to)
-  );
-  return Array.from(new Set(rows.map((row) => row.product_id)));
 }
 
 /** The primary category (and its parent) of each of these products — for the

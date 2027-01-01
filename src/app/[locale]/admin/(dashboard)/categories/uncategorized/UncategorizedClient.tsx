@@ -3,7 +3,7 @@ import { useEscapeKey } from "@/hooks/useEscapeKey";
 
 import { useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { addProductsToCategoryAction } from "../actions";
+import { addProductsToCategoryAction } from "../bulkActions";
 import type { CategoryOption } from "../options";
 import type { CategoryProductRow } from "../data";
 import { formatGel } from "@/lib/currency";

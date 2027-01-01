@@ -6,7 +6,6 @@ import {
   getCategoryProductCounts,
   categoryProductTotal,
   categoryIdsWithin,
-  productIdsInCategories,
   type Category,
 } from "@/lib/categories";
 import { getDictionary } from "@/i18n/getDictionary";
@@ -26,11 +25,11 @@ type SearchParamsInput = Record<string, string | string[] | undefined>;
  * catalog and by a category's or subcategory's own page, which differ only in
  * which products they start from.
  *
- * The category filter is applied by product id rather than by joining the
- * category link table into the catalog query: see ProductFilters.productIds
- * for why. Everything else (search, make, model, years, brand) is applied by
- * getCatalogPage exactly as it was before categories existed, so the two kinds
- * of filter stack without knowing about each other.
+ * The category filter goes into the catalog query as a join on the category
+ * link table (ProductFilters.categoryIds). Everything else (search, make,
+ * model, years, brand) is applied by getCatalogPage exactly as it was before
+ * categories existed, so the two kinds of filter stack without knowing about
+ * each other.
  */
 export default async function CatalogView({
   locale,
@@ -61,19 +60,18 @@ export default async function CatalogView({
     make || model || brand || yearFrom !== undefined || yearTo !== undefined
   );
 
-  // Which products the category context allows, or undefined for the whole
-  // shop ("Все товары" applies no category filter at all).
-  let productIds: string[] | undefined;
-  if (subcategory) {
-    productIds = await productIdsInCategories([subcategory.id]);
-  } else if (category) {
-    productIds = await productIdsInCategories(await categoryIdsWithin(category.id));
-  }
+  // Which categories the page is limited to, or undefined for the whole shop
+  // ("Все товары" applies no category filter at all).
+  const categoryIds = subcategory
+    ? [subcategory.id]
+    : category
+      ? await categoryIdsWithin(category.id)
+      : undefined;
 
   const [brands, { items: pageItems, total }, tree, counts, allProductsCount] = await Promise.all([
     getBrands(),
     getCatalogPage(
-      { query, make, model, brand, productIds, yearFrom, yearTo },
+      { query, make, model, brand, categoryIds, yearFrom, yearTo },
       locale,
       page,
       CATALOG_PAGE_SIZE
